@@ -1,18 +1,21 @@
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, SafeAreaView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import styles from './styles/WelcomePage.styles';
 
 type WelcomePageProps = {
+  onGuestAccess: () => void;
   onFirstAppointment: () => void;
   onLogin: () => void;
 };
 
 export default function WelcomePage({
+  onGuestAccess,
   onFirstAppointment,
   onLogin,
 }: WelcomePageProps) {
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['top']} style={styles.container}>
       <StatusBar style="dark" />
       <View style={styles.content}>
         <Text style={styles.title}>Welcome</Text>
@@ -40,6 +43,21 @@ export default function WelcomePage({
         >
           <Text style={styles.secondaryButtonText}>Записаться на приём</Text>
         </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={onGuestAccess}
+          style={({ pressed }) => [
+            styles.button,
+            styles.guestButton,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={styles.guestButtonText}>Продолжить без входа</Text>
+        </Pressable>
+        <Text style={styles.guestNotice}>
+          Гостевой режим: только демонстрационные данные
+        </Text>
       </View>
     </SafeAreaView>
   );

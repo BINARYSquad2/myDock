@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  initialWindowMetrics,
+  SafeAreaProvider,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 import {
   Bell,
   CalendarDays,
@@ -13,15 +18,26 @@ import RoleSelectionPage from './src/screens/RoleSelectionPage';
 import type { Role } from './src/screens/types';
 import WelcomePage from './src/screens/WelcomePage';
 import BookingScreen from './src/screens/BookingScreen';
+import ProfileScreen from './src/screens/ProfileScreen';
 import { colors } from './src/theme';
 
 type Tab = 'Home' | 'Visits' | 'History' | 'Profile';
 type Page = 'welcome' | 'roleSelection' | 'login' | 'appointment' | 'home';
 
 export default function App() {
+  return (
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <AppContent />
+    </SafeAreaProvider>
+  );
+}
+
+function AppContent() {
+  const demoMode = process.env.EXPO_PUBLIC_ENABLE_DEMO_PROFILE === 'true';
   const [page, setPage] = useState<Page>('welcome');
   const [role, setRole] = useState<Role>('patient');
   const [activeTab, setActiveTab] = useState<Tab>('Home');
+  const [guestMode, setGuestMode] = useState(false);
 
   const tabs: {
     name: Tab;
@@ -37,6 +53,10 @@ export default function App() {
     return (
       <WelcomePage
         onLogin={() => setPage('roleSelection')}
+        onGuestAccess={() => {
+          setGuestMode(true);
+          setPage('roleSelection');
+        }}
         onFirstAppointment={() => setPage('appointment')}
       />
     );
@@ -45,9 +65,16 @@ export default function App() {
   if (page === 'roleSelection') {
     return (
       <RoleSelectionPage
+        demoMode={demoMode || guestMode}
         onSelectRole={(selectedRole) => {
           setRole(selectedRole);
-          setPage('login');
+          if (demoMode || guestMode) {
+            setGuestMode(true);
+            setActiveTab('Profile');
+            setPage('home');
+          } else {
+            setPage('login');
+          }
         }}
         onBack={() => setPage('welcome')}
       />
@@ -56,7 +83,10 @@ export default function App() {
 
   if (page === 'login') {
     return (
-      <LoginPage role={role} onBack={() => setPage('roleSelection')} />
+      <LoginPage
+        role={role}
+        onBack={() => setPage('roleSelection')}
+      />
     );
   }
 
@@ -65,23 +95,39 @@ export default function App() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['top']} style={styles.container}>
       <StatusBar style="dark" />
 
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Notifications"
-          style={({ pressed }) => [
-            styles.notificationButton,
-            pressed && styles.notificationPressed,
-          ]}
-        >
-          <Bell size={22} color={colors.accent} strokeWidth={1.8} />
-        </Pressable>
-      </View>
+      {activeTab === 'Profile' ? null : (
+        <View style={styles.header}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Notifications"
+            style={({ pressed }) => [
+              styles.notificationButton,
+              pressed && styles.notificationPressed,
+            ]}
+          >
+            <Bell size={22} color={colors.accent} strokeWidth={1.8} />
+          </Pressable>
+        </View>
+      )}
 
-      <View style={styles.emptyContent} />
+      <View style={styles.content}>
+        {activeTab === 'Profile' ? (
+          <ProfileScreen
+            role={role}
+            demoMode={guestMode || demoMode}
+            onOpenBooking={() => setPage('appointment')}
+            onLogout={() => {
+              setGuestMode(false);
+              setActiveTab('Home');
+              setRole('patient');
+              setPage('welcome');
+            }}
+          />
+        ) : null}
+      </View>
 
       <View style={styles.bottomNavigation}>
         {tabs.map(({ name, icon: Icon }) => {
@@ -141,7 +187,7 @@ const styles = StyleSheet.create({
   notificationPressed: {
     backgroundColor: colors.accentTint,
   },
-  emptyContent: {
+  content: {
     flex: 1,
   },
   bottomNavigation: {

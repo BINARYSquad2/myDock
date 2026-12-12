@@ -25,6 +25,19 @@ Every `/api/...` request requires `X-API-Key: <BACKEND_API_KEY>`. The MY-DOC
 token is sent only by the server in the upstream `Authorization` header, without
 the `Bearer` prefix. `GET /healthz` is an unauthenticated liveness check.
 
+The mobile app deliberately does not send `X-API-Key`: embedding this shared
+secret in an Expo bundle would expose it. MY-DOC API v1.1 does not document
+user login, session, or password-recovery endpoints, so authenticated mobile
+booking and profile access remain unavailable until MY-DOC provides that
+contract or an authenticated gateway is deployed. Do not put either server
+secret in an `EXPO_PUBLIC_*` variable.
+
+For UI-only testing, set `EXPO_PUBLIC_ENABLE_DEMO_PROFILE=true` in the Expo
+environment. This enables clearly labelled synthetic patient and doctor
+profiles; it does not authenticate users or enable API-backed operations.
+Leave it unset in production. The booking client reads its non-secret backend
+URL from `EXPO_PUBLIC_API_URL` (for example, `https://your-host/api`).
+
 ## Routes
 
 All collection routes below accept `GET`. `POST /api/patients` creates a patient

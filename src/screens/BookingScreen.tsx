@@ -1,15 +1,15 @@
 import { colors } from '../theme';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  SafeAreaView,
   ScrollView,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ArrowLeft,
   Building2,
@@ -24,10 +24,13 @@ import {
   UserRound,
 } from 'lucide-react-native';
 import { bookingService } from '../services/bookingService';
+import { getAlmatyDateIso, isPastAlmatySlot } from '../utils/almatyTime';
 import {
   AppointmentRecordDto,
   BookingApiError,
   BranchDto,
+  CountryDto,
+  PatientSourceDto,
   ServiceDto,
   SlotDto,
   StaffDto,
@@ -35,20 +38,49 @@ import {
 import { BookingStep, getPreviousBookingStep } from '../navigation/bookingFlow';
 import { bookingStyles as styles } from './BookingScreen.styles';
 
-function getLocalDateIso(offsetDays = 0): string {
-  const now = new Date();
-  now.setDate(now.getDate() + offsetDays);
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+function validDateOfBirth(value: string): boolean {
+  const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(value);
+  if (!match) return false;
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day &&
+    year >= 1800 &&
+    date.getTime() <= Date.now();
 }
 
-function isPastSlot(dateStr: string, timeStr: string): boolean {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const [hh, mm] = timeStr.split(':').map(Number);
-  const slotDate = new Date(y, (m || 1) - 1, d || 1, hh || 0, mm || 0, 0);
-  return slotDate.getTime() <= Date.now();
+function validKazakhIin(value: string, birthDate: string): boolean {
+  const iin = value.replace(/\D/g, '');
+  if (!/^\d{12}$/.test(iin)) return false;
+  const birth = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(birthDate);
+  if (!birth) return false;
+  const year = Number(birth[3]);
+  const centuryCode = Number(iin[6]);
+  const century = Math.floor(year / 100) * 100;
+  const expectedCentury = new Map([
+    [1, 1800], [2, 1800], [3, 1900], [4, 1900],
+    [5, 2000], [6, 2000], [7, 2100], [8, 2100],
+  ]).get(centuryCode);
+  if (
+    Number(iin.slice(0, 2)) !== year % 100 ||
+    Number(iin.slice(2, 4)) !== Number(birth[2]) ||
+    Number(iin.slice(4, 6)) !== Number(birth[1]) ||
+    expectedCentury !== century
+  ) {
+    return false;
+  }
+
+  const digits = [...iin].slice(0, 11).map(Number);
+  const firstWeights = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+  const firstCheck = digits.reduce((sum, digit, index) => sum + digit * firstWeights[index], 0) % 11;
+  if (firstCheck < 10) return firstCheck === Number(iin[11]);
+
+  const secondWeights = [3, 4, 5, 6, 7, 8, 9, 10, 11, 1, 2];
+  const secondCheck = digits.reduce((sum, digit, index) => sum + digit * secondWeights[index], 0) % 11;
+  return secondCheck < 10 && secondCheck === Number(iin[11]);
 }
 
 const BOOKING_STEPS: BookingStep[] = ['branch', 'service', 'staff', 'slot', 'patient', 'confirm'];
@@ -81,44 +113,102 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
   const [selectedBranch, setSelectedBranch] = useState<BranchDto | null>(null);
   const [selectedService, setSelectedService] = useState<ServiceDto | null>(null);
   const [selectedStaff, setSelectedStaff] = useState<StaffDto | null>(null);
-  const [selectedDate, setSelectedDate] = useState<string>(getLocalDateIso(0));
+  const [selectedDate, setSelectedDate] = useState<string>(getAlmatyDateIso(0));
   const [selectedSlot, setSelectedSlot] = useState<SlotDto | null>(null);
 
   const [iin, setIin] = useState('');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
+  const [birthDate, setBirthDate] = useState('');
+  const [sex, setSex] = useState<'0' | '1'>('1');
+  const [countries, setCountries] = useState<CountryDto[]>([]);
+  const [patientSources, setPatientSources] = useState<PatientSourceDto[]>([]);
+  const [countryId, setCountryId] = useState('');
+  const [sourceId, setSourceId] = useState('');
+  const [patientOptionsLoaded, setPatientOptionsLoaded] = useState(false);
+  const requestSequence = useRef(0);
   const [appointment, setAppointment] = useState<AppointmentRecordDto | null>(null);
 
   const dateOptions = useMemo(
     () => [
-      { label: 'Сегодня', value: getLocalDateIso(0) },
-      { label: 'Завтра', value: getLocalDateIso(1) },
-      { label: 'Послезавтра', value: getLocalDateIso(2) },
+      { label: 'Сегодня', value: getAlmatyDateIso(0) },
+      { label: 'Завтра', value: getAlmatyDateIso(1) },
+      { label: 'Послезавтра', value: getAlmatyDateIso(2) },
     ],
     []
   );
 
   useEffect(() => {
-    loadBranches();
+    void loadBranches();
+    return () => {
+      requestSequence.current += 1;
+    };
   }, []);
 
+  async function handleOpenPatientForm() {
+    if (patientOptionsLoaded) {
+      setStep('patient');
+      return;
+    }
+    const requestId = ++requestSequence.current;
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const [countryList, sourceList] = await Promise.all([
+        bookingService.getCountries(),
+        bookingService.getPatientSources(),
+      ]);
+      if (requestId !== requestSequence.current) return;
+      const kazakhstan = countryList.find((country) => country.code === 'KZ');
+      if (!kazakhstan) {
+        throw new BookingApiError(
+          'API_CONTRACT',
+          'В справочнике MyDoc не найдена страна Казахстан (KZ).'
+        );
+      }
+      if (sourceList.length === 0) {
+        throw new BookingApiError(
+          'EMPTY_DATA',
+          'MyDoc не вернул доступные источники пациентов.'
+        );
+      }
+      setCountries(countryList);
+      setPatientSources(sourceList);
+      setCountryId(kazakhstan.id);
+      setSourceId(sourceList[0].id);
+      setPatientOptionsLoaded(true);
+      setStep('patient');
+    } catch (error) {
+      if (requestId === requestSequence.current) {
+        setErrorMsg(error instanceof Error ? error.message : 'Не удалось загрузить справочники.');
+      }
+    } finally {
+      if (requestId === requestSequence.current) setLoading(false);
+    }
+  }
+
   async function loadBranches() {
+    const requestId = ++requestSequence.current;
     setLoading(true);
     setErrorMsg(null);
     try {
       const data = await bookingService.getBranches();
+      if (requestId !== requestSequence.current) return;
       setBranches(data);
       if (data.length === 0) {
         setErrorMsg('Список филиалов пуст.');
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Не удалось загрузить филиалы.');
+      if (requestId === requestSequence.current) {
+        setErrorMsg(err instanceof Error ? err.message : 'Не удалось загрузить филиалы.');
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestSequence.current) setLoading(false);
     }
   }
 
   async function handleSelectBranch(branch: BranchDto) {
+    const requestId = ++requestSequence.current;
     setSelectedBranch(branch);
     setSelectedService(null);
     setSelectedStaff(null);
@@ -127,17 +217,21 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
     setLoading(true);
     try {
       const list = await bookingService.getServices(branch.id);
+      if (requestId !== requestSequence.current) return;
       setServices(list);
       setStep('service');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Ошибка загрузки услуг.');
+      if (requestId === requestSequence.current) {
+        setErrorMsg(err instanceof Error ? err.message : 'Ошибка загрузки услуг.');
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestSequence.current) setLoading(false);
     }
   }
 
   async function handleSelectService(service: ServiceDto) {
     if (!selectedBranch) return;
+    const requestId = ++requestSequence.current;
     setSelectedService(service);
     setSelectedStaff(null);
     setSelectedSlot(null);
@@ -145,32 +239,42 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
     setLoading(true);
     try {
       const list = await bookingService.getStaff(selectedBranch.id, service.id);
+      if (requestId !== requestSequence.current) return;
       setStaffList(list);
       setStep('staff');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Ошибка загрузки специалистов.');
+      if (requestId === requestSequence.current) {
+        setErrorMsg(err instanceof Error ? err.message : 'Ошибка загрузки специалистов.');
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestSequence.current) setLoading(false);
     }
   }
 
   async function loadSlotsFor(staff: StaffDto, dateValue: string) {
-    if (!selectedBranch || !selectedService) return;
+    const branch = selectedBranch;
+    const service = selectedService;
+    if (!branch || !service) return;
+    const requestId = ++requestSequence.current;
     setErrorMsg(null);
     setLoading(true);
     try {
       const rawSlots = await bookingService.getSlots(
-        selectedBranch.id,
-        selectedService.id,
+        branch.id,
+        service.id,
         staff.id,
-        dateValue
+        dateValue,
+        service.durationSeconds
       );
-      const validSlots = rawSlots.filter((s) => !isPastSlot(s.date, s.time));
+      if (requestId !== requestSequence.current) return;
+      const validSlots = rawSlots.filter((s) => !isPastAlmatySlot(s.date, s.time));
       setSlots(validSlots);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Ошибка загрузки слотов.');
+      if (requestId === requestSequence.current) {
+        setErrorMsg(err instanceof Error ? err.message : 'Ошибка загрузки слотов.');
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestSequence.current) setLoading(false);
     }
   }
 
@@ -200,16 +304,24 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
 
   function validatePatientForm(): boolean {
     const cleanIin = iin.replace(/\D/g, '');
-    if (cleanIin.length !== 12) {
-      setErrorMsg('Введите корректный ИИН из 12 цифр.');
+    if (!validDateOfBirth(birthDate)) {
+      setErrorMsg('Введите существующую дату рождения в формате ДД.ММ.ГГГГ.');
+      return false;
+    }
+    if (!validKazakhIin(cleanIin, birthDate)) {
+      setErrorMsg('ИИН не прошёл проверку даты рождения и контрольной цифры.');
       return false;
     }
     if (fullName.trim().length < 2) {
       setErrorMsg('Укажите имя пациента.');
       return false;
     }
-    if (phone.replace(/\D/g, '').length < 10) {
-      setErrorMsg('Укажите номер телефона.');
+    if (!/^7\d{10}$/.test(phone.replace(/\D/g, ''))) {
+      setErrorMsg('Введите номер Казахстана: код 7 и 10 цифр.');
+      return false;
+    }
+    if (!countryId || !sourceId) {
+      setErrorMsg('Не удалось определить страну или источник пациента из справочника MyDoc.');
       return false;
     }
     setErrorMsg(null);
@@ -227,13 +339,19 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
         branchId: selectedBranch.id,
         serviceId: selectedService.id,
         staffId: selectedStaff.id,
-        slotId: selectedSlot.id,
         date: selectedSlot.date,
         time: selectedSlot.time,
+        countryId,
+        sourceId,
+        branchName: selectedBranch.name,
+        serviceTitle: selectedService.title,
+        staffName: selectedStaff.fullName,
         patient: {
           iin: iin.replace(/\D/g, ''),
           fullName: fullName.trim(),
           phone: phone.trim(),
+          birthDate,
+          sex,
         },
       });
       setAppointment(created);
@@ -265,7 +383,9 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
           setIsSubmitting(true);
           try {
             const updated = await bookingService.cancelAppointment(appointment.id);
-            setAppointment(updated);
+            setAppointment((current) => current
+              ? { ...current, ...updated }
+              : updated);
           } catch (err) {
             setErrorMsg(err instanceof Error ? err.message : 'Ошибка отмены.');
           } finally {
@@ -285,7 +405,7 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
   }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={['top']} style={styles.safeArea}>
       <View style={styles.topBar}>
         <TouchableOpacity
           accessibilityRole="button"
@@ -366,7 +486,9 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
                         <Text style={styles.cardTitle}>{b.name}</Text>
                         <View style={styles.cardMetaRow}>
                           <MapPin size={14} color={colors.muted} />
-                          <Text style={styles.cardSubtitle}>{b.address}</Text>
+                          {b.address ? (
+                            <Text style={styles.cardSubtitle}>{b.address}</Text>
+                          ) : null}
                         </View>
                       </View>
                       <ChevronRight size={20} color={active ? colors.accent : colors.muted} />
@@ -535,17 +657,52 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
                     onChangeText={setIin}
                   />
 
+                  <Text style={styles.label}>Дата рождения</Text>
+                  <TextInput
+                    accessibilityLabel="Дата рождения"
+                    style={styles.input}
+                    keyboardType="numbers-and-punctuation"
+                    maxLength={10}
+                    placeholder="ДД.ММ.ГГГГ"
+                    placeholderTextColor={colors.muted}
+                    value={birthDate}
+                    onChangeText={setBirthDate}
+                  />
+
                   <Text style={styles.label}>Имя и фамилия</Text>
                   <TextInput
                     style={styles.input}
-                    placeholder="Например, Асан Ермеков"
+                    autoCapitalize="words"
+                    placeholder="ФИО пациента"
                     placeholderTextColor={colors.muted}
                     value={fullName}
                     onChangeText={setFullName}
                   />
 
+                  <Text style={styles.label}>Пол</Text>
+                  <View style={styles.rowWrap}>
+                    {[
+                      { value: '1' as const, label: 'Мужской' },
+                      { value: '0' as const, label: 'Женский' },
+                    ].map((option) => (
+                      <TouchableOpacity
+                        key={option.value}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: sex === option.value }}
+                        style={[styles.chip, sex === option.value && styles.chipActive]}
+                        onPress={() => setSex(option.value)}
+                        activeOpacity={0.75}
+                      >
+                        <Text style={[styles.chipText, sex === option.value && styles.chipTextActive]}>
+                          {option.label}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
                   <Text style={styles.label}>Номер телефона</Text>
                   <TextInput
+                    accessibilityLabel="Телефон WhatsApp"
                     style={styles.input}
                     keyboardType="phone-pad"
                     placeholder="+7 700 000 00 00"
@@ -553,6 +710,29 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
                     value={phone}
                     onChangeText={setPhone}
                   />
+
+                  <Text style={styles.label}>Страна номера</Text>
+                  <Text style={styles.cardSubtitle}>
+                    {countries.find((country) => country.id === countryId)?.name || 'Загрузка справочника...'}
+                  </Text>
+
+                  <Text style={styles.label}>Источник пациента</Text>
+                  <View style={styles.rowWrap}>
+                    {patientSources.map((source) => (
+                      <TouchableOpacity
+                        key={source.id}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: sourceId === source.id }}
+                        style={[styles.chip, sourceId === source.id && styles.chipActive]}
+                        onPress={() => setSourceId(source.id)}
+                        activeOpacity={0.75}
+                      >
+                        <Text style={[styles.chipText, sourceId === source.id && styles.chipTextActive]}>
+                          {source.name}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
                 </View>
                 <View style={styles.securityNote}>
                   <ShieldCheck size={18} color={colors.accent} />
@@ -691,7 +871,7 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
             <TouchableOpacity
               style={[styles.primaryBtn, !selectedSlot && styles.btnDisabled]}
               disabled={!selectedSlot}
-              onPress={() => setStep('patient')}
+              onPress={handleOpenPatientForm}
             >
               <Text style={styles.primaryBtnText}>Далее к данным</Text>
             </TouchableOpacity>
