@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Bell,
   CalendarDays,
   ClipboardPlus,
   House,
+  Plus,
   UserRound,
 } from 'lucide-react-native';
 import LoginPage from './src/screens/LoginPage';
@@ -13,10 +15,23 @@ import RoleSelectionPage from './src/screens/RoleSelectionPage';
 import type { Role } from './src/screens/types';
 import WelcomePage from './src/screens/WelcomePage';
 import BookingScreen from './src/screens/BookingScreen';
+import HomePage from './src/screens/HomePage';
+import VisitsPage from './src/screens/VisitsPage';
+import HistoryPage from './src/screens/HistoryPage';
+import ProfilePage from './src/screens/ProfilePage';
+import ServicesPage from './src/screens/ServicesPage';
+import NotificationsPage from './src/screens/NotificationsPage.tsx';
 import { colors } from './src/theme';
 
 type Tab = 'Home' | 'Visits' | 'History' | 'Profile';
-type Page = 'welcome' | 'roleSelection' | 'login' | 'appointment' | 'home';
+type Page =
+  | 'welcome'
+  | 'roleSelection'
+  | 'login'
+  | 'appointment'
+  | 'home'
+  | 'services'
+  | 'notifications';
 
 export default function App() {
   const [page, setPage] = useState<Page>('welcome');
@@ -32,6 +47,12 @@ export default function App() {
     { name: 'History', icon: ClipboardPlus },
     { name: 'Profile', icon: UserRound },
   ];
+  const tabLabels: Record<Tab, string> = {
+    Home: 'Главная',
+    Visits: 'Записи',
+    History: 'История',
+    Profile: 'Профиль',
+  };
 
   if (page === 'welcome') {
     return (
@@ -56,12 +77,24 @@ export default function App() {
 
   if (page === 'login') {
     return (
-      <LoginPage role={role} onBack={() => setPage('roleSelection')} />
+      <LoginPage
+        role={role}
+        onBack={() => setPage('roleSelection')}
+        onSuccess={() => setPage('home')}
+      />
     );
   }
 
   if (page === 'appointment') {
-    return <BookingScreen onBack={() => setPage('welcome')} />;
+    return <BookingScreen onBack={() => setPage('home')} />;
+  }
+
+  if (page === 'services') {
+    return <ServicesPage onBack={() => setPage('home')} />;
+  }
+
+  if (page === 'notifications') {
+    return <NotificationsPage onBack={() => setPage('home')} />;
   }
 
   return (
@@ -69,48 +102,94 @@ export default function App() {
       <StatusBar style="dark" />
 
       <View style={styles.header}>
+        <View>
+          <Text style={styles.headerEyebrow}>MyDoc</Text>
+          <Text style={styles.headerTitle}>
+            {activeTab === 'Home'
+              ? 'Добрый день'
+              : activeTab === 'Visits'
+                ? 'Мои записи'
+                : activeTab === 'History'
+                  ? 'Медицинская карта'
+                  : 'Профиль'}
+          </Text>
+        </View>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Notifications"
+          onPress={() => setPage('notifications')}
           style={({ pressed }) => [
             styles.notificationButton,
             pressed && styles.notificationPressed,
           ]}
         >
           <Bell size={22} color={colors.accent} strokeWidth={1.8} />
+          <View style={styles.notificationDot} />
         </Pressable>
       </View>
 
-      <View style={styles.emptyContent} />
+      <View style={styles.screenContent}>
+        {activeTab === 'Home' && (
+          <HomePage
+            onBookAppointment={() => setPage('appointment')}
+            onOpenVisits={() => setActiveTab('Visits')}
+            onOpenHistory={() => setActiveTab('History')}
+            onOpenServices={() => setPage('services')}
+          />
+        )}
+        {activeTab === 'Visits' && (
+          <VisitsPage onBookAppointment={() => setPage('appointment')} />
+        )}
+        {activeTab === 'History' && <HistoryPage />}
+        {activeTab === 'Profile' && (
+          <ProfilePage onLogout={() => setPage('welcome')} />
+        )}
+      </View>
 
       <View style={styles.bottomNavigation}>
-        {tabs.map(({ name, icon: Icon }) => {
+        {tabs.map(({ name, icon: Icon }, index) => {
           const active = activeTab === name;
           return (
-            <Pressable
-              key={name}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              onPress={() => setActiveTab(name)}
-              style={({ pressed }) => [
-                styles.tabItem,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Icon
-                size={22}
-                color={active ? colors.accent : colors.muted}
-                strokeWidth={active ? 2.2 : 1.8}
-              />
-              <Text
-                style={[
-                  styles.tabLabel,
-                  active ? styles.activeTabLabel : undefined,
+            <React.Fragment key={name}>
+              {index === 2 && (
+                <View style={styles.fabSlot}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Записаться на прием"
+                    onPress={() => setPage('appointment')}
+                    style={({ pressed }) => [
+                      styles.appointmentFab,
+                      pressed && styles.fabPressed,
+                    ]}
+                  >
+                    <Plus size={25} color={colors.surface} strokeWidth={2.5} />
+                  </Pressable>
+                </View>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => setActiveTab(name)}
+                style={({ pressed }) => [
+                  styles.tabItem,
+                  pressed && styles.pressed,
                 ]}
               >
-                {name}
-              </Text>
-            </Pressable>
+                <Icon
+                  size={21}
+                  color={active ? colors.accent : colors.muted}
+                  strokeWidth={active ? 2.2 : 1.8}
+                />
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    active ? styles.activeTabLabel : undefined,
+                  ]}
+                >
+                  {tabLabels[name]}
+                </Text>
+              </Pressable>
+            </React.Fragment>
           );
         })}
       </View>
@@ -124,12 +203,28 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   header: {
-    height: 64,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-    paddingHorizontal: 28,
+    height: 72,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexDirection: 'row',
+    paddingHorizontal: 20,
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderSubtle,
+  },
+  headerEyebrow: {
+    color: colors.accent,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  headerTitle: {
+    color: colors.text,
+    fontSize: 20,
+    lineHeight: 26,
+    fontWeight: '800',
   },
   notificationButton: {
+    position: 'relative',
     width: 44,
     height: 44,
     borderRadius: 22,
@@ -141,23 +236,58 @@ const styles = StyleSheet.create({
   notificationPressed: {
     backgroundColor: colors.accentTint,
   },
-  emptyContent: {
+  notificationDot: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: colors.danger,
+    borderWidth: 1,
+    borderColor: colors.surface,
+  },
+  screenContent: {
     flex: 1,
   },
   bottomNavigation: {
-    height: 92,
+    height: 88,
     borderTopWidth: 1,
     borderTopColor: colors.borderSubtle,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingBottom: 8,
+    paddingHorizontal: 6,
+    backgroundColor: colors.surface,
   },
   tabItem: {
     flex: 1,
-    height: 64,
+    height: 68,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  fabSlot: {
+    width: 68,
+    alignItems: 'center',
+  },
+  appointmentFab: {
+    position: 'absolute',
+    top: -24,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    backgroundColor: colors.accent,
+    borderWidth: 5,
+    borderColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: colors.accent,
+    shadowOffset: { width: 0, height: 7 },
+    shadowOpacity: 0.24,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  fabPressed: {
+    transform: [{ scale: 0.94 }],
   },
   tabLabel: {
     marginTop: 7,

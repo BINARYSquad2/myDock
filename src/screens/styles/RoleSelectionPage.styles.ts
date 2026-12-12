@@ -40,6 +40,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: colors.surface,
   },
   roleIcon: {
     width: 42,

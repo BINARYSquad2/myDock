@@ -1,0 +1,58 @@
+import { StyleSheet } from 'react-native';
+import { colors } from '../../theme';
+
+export default StyleSheet.create({
+  content: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 32 },
+  title: { color: colors.text, fontSize: 28, lineHeight: 34, fontWeight: '800', marginBottom: 18 },
+  profileCard: {
+    minHeight: 96,
+    borderRadius: 20,
+    backgroundColor: colors.accent,
+    padding: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  avatar: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileText: { flex: 1, paddingHorizontal: 14 },
+  profileTitle: { color: colors.surface, fontSize: 16, fontWeight: '800' },
+  profileSubtitle: { color: '#DCEAFF', fontSize: 12, marginTop: 5 },
+  menuCard: {
+    marginTop: 18,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 12,
+  },
+  menuRow: { minHeight: 72, flexDirection: 'row', alignItems: 'center' },
+  menuIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: colors.accentTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuText: { flex: 1, paddingHorizontal: 12 },
+  menuTitle: { color: colors.text, fontSize: 14, fontWeight: '800' },
+  menuSubtitle: { color: colors.muted, fontSize: 12, marginTop: 3 },
+  logoutButton: {
+    height: 54,
+    marginTop: 18,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#F3C4CE',
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoutText: { color: colors.danger, fontSize: 15, fontWeight: '800' },
+  pressed: { opacity: 0.72 },
+});

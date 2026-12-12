@@ -2,12 +2,12 @@ import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import {
   Pressable,
-  SafeAreaView,
   ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft } from 'lucide-react-native';
 import { colors } from '../theme';
 import type { Role } from './types';
@@ -16,11 +16,12 @@ import styles from './styles/LoginPage.styles';
 type LoginPageProps = {
   role: Role;
   onBack: () => void;
+  onSuccess: () => void;
 };
 
 type LoginMode = 'login' | 'recovery';
 
-export default function LoginPage({ role, onBack }: LoginPageProps) {
+export default function LoginPage({ role, onBack, onSuccess }: LoginPageProps) {
   const [mode, setMode] = useState<LoginMode>('login');
   const [iin, setIin] = useState('');
   const [password, setPassword] = useState('');
@@ -44,7 +45,7 @@ export default function LoginPage({ role, onBack }: LoginPageProps) {
       setNotice('Введите пароль.');
       return;
     }
-    setNotice('Вход пока недоступен: API авторизации MyDoc ещё не подключён.');
+    onSuccess();
   };
 
   const requestRecoveryCode = () => {

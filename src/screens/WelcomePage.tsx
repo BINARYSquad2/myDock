@@ -1,5 +1,8 @@
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, SafeAreaView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { CalendarPlus, HeartPulse, LockKeyhole } from 'lucide-react-native';
+import { colors } from '../theme';
 import styles from './styles/WelcomePage.styles';
 
 type WelcomePageProps = {
@@ -15,31 +18,60 @@ export default function WelcomePage({
     <SafeAreaView style={styles.container}>
       <StatusBar style="dark" />
       <View style={styles.content}>
-        <Text style={styles.title}>Welcome</Text>
+        <View style={styles.brandRow}>
+          <View style={styles.brandIcon}>
+            <HeartPulse size={26} color={colors.surface} />
+          </View>
+          <Text style={styles.brandName}>MyDoc</Text>
+        </View>
 
-        <Pressable
-          accessibilityRole="button"
-          onPress={onLogin}
-          style={({ pressed }) => [
-            styles.button,
-            styles.primaryButton,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={styles.primaryButtonText}>Войти</Text>
-        </Pressable>
+        <View style={styles.hero}>
+          <View style={styles.heroDecoration} />
+          <Text style={styles.eyebrow}>Цифровая медицина</Text>
+          <Text style={styles.title}>Забота о вашем здоровье в одном приложении</Text>
+          <Text style={styles.subtitle}>
+            Записывайтесь к специалистам, следите за визитами и храните медицинскую информацию безопасно
+          </Text>
+        </View>
 
-        <Pressable
-          accessibilityRole="button"
-          onPress={onFirstAppointment}
-          style={({ pressed }) => [
-            styles.button,
-            styles.secondaryButton,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={styles.secondaryButtonText}>Записаться на приём</Text>
-        </Pressable>
+        <View style={styles.featureRow}>
+          <View style={styles.featureIcon}>
+            <CalendarPlus size={20} color={colors.accent} />
+          </View>
+          <Text style={styles.featureText}>Быстрая запись на прием</Text>
+        </View>
+        <View style={styles.featureRow}>
+          <View style={styles.featureIcon}>
+            <LockKeyhole size={20} color={colors.secondary} />
+          </View>
+          <Text style={styles.featureText}>Защищенные персональные данные</Text>
+        </View>
+
+        <View style={styles.actions}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onFirstAppointment}
+            style={({ pressed }) => [
+              styles.button,
+              styles.primaryButton,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.primaryButtonText}>Записаться на прием</Text>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={onLogin}
+            style={({ pressed }) => [
+              styles.button,
+              styles.secondaryButton,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.secondaryButtonText}>У меня есть аккаунт</Text>
+          </Pressable>
+        </View>
       </View>
     </SafeAreaView>
   );

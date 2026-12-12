@@ -1,10 +1,10 @@
 import { StatusBar } from 'expo-status-bar';
 import {
-  SafeAreaView,
   Text,
   View,
   Pressable,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, Stethoscope, UserRound } from 'lucide-react-native';
 import { colors } from '../theme';
 import type { Role } from './types';
