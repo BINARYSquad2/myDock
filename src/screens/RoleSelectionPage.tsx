@@ -11,16 +11,18 @@ import type { Role } from './types';
 import styles from './styles/RoleSelectionPage.styles';
 
 type RoleSelectionPageProps = {
+  demoMode: boolean;
   onSelectRole: (role: Role) => void;
   onBack: () => void;
 };
 
 export default function RoleSelectionPage({
+  demoMode,
   onSelectRole,
   onBack,
 }: RoleSelectionPageProps) {
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['top']} style={styles.container}>
       <StatusBar style="dark" />
       <View style={styles.content}>
         <Pressable
@@ -31,9 +33,13 @@ export default function RoleSelectionPage({
         >
           <ArrowLeft size={22} color={colors.text} />
         </Pressable>
-        <Text style={styles.title}>Выберите способ входа</Text>
+        <Text style={styles.title}>
+          {demoMode ? 'Выберите демо-профиль' : 'Выберите способ входа'}
+        </Text>
         <Text style={styles.subtitle}>
-          Доступные роли и клиники MyDoc проверит после авторизации
+          {demoMode
+            ? 'Только синтетические данные. Авторизация и API не подключены.'
+            : 'Доступные роли и клиники MyDoc проверит после авторизации'}
         </Text>
 
         <Pressable
@@ -45,9 +51,13 @@ export default function RoleSelectionPage({
             <UserRound size={24} color={colors.accent} />
           </View>
           <View style={styles.roleText}>
-            <Text style={styles.roleTitle}>Войти как пациент</Text>
+            <Text style={styles.roleTitle}>
+              {demoMode ? 'Демо пациента' : 'Войти как пациент'}
+            </Text>
             <Text style={styles.roleDescription}>
-              Запись к врачу и доступ к медицинским документам
+              {demoMode
+                ? 'Просмотр демонстрационного кабинета пациента'
+                : 'Запись к врачу и доступ к медицинским документам'}
             </Text>
           </View>
           <ArrowLeft size={18} color={colors.muted} style={styles.forwardArrow} />
@@ -62,9 +72,13 @@ export default function RoleSelectionPage({
             <Stethoscope size={24} color={colors.accent} />
           </View>
           <View style={styles.roleText}>
-            <Text style={styles.roleTitle}>Войти как врач</Text>
+            <Text style={styles.roleTitle}>
+              {demoMode ? 'Демо врача' : 'Войти как врач'}
+            </Text>
             <Text style={styles.roleDescription}>
-              Работа с расписанием и карточками пациентов
+              {demoMode
+                ? 'Просмотр демонстрационного кабинета врача'
+                : 'Работа с расписанием и карточками пациентов'}
             </Text>
           </View>
           <ArrowLeft size={18} color={colors.muted} style={styles.forwardArrow} />

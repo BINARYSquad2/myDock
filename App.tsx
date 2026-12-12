@@ -2,7 +2,11 @@
 import React, { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  initialWindowMetrics,
+  SafeAreaProvider,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 import {
   Bell,
   CalendarDays,
@@ -27,6 +31,7 @@ import ProfilePage from './src/screens/ProfilePage';
 import ServicesPage from './src/screens/ServicesPage';
 import NotificationsPage from './src/screens/NotificationsPage';
 
+import ProfileScreen from './src/screens/ProfileScreen';
 import { colors } from './src/theme';
 
 type Tab = 'Home' | 'Visits' | 'History' | 'Profile';
@@ -42,11 +47,21 @@ type Page =
   | 'notifications';
 
 export default function App() {
+  return (
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <AppContent />
+    </SafeAreaProvider>
+  );
+}
+
+function AppContent() {
+  const demoMode = process.env.EXPO_PUBLIC_ENABLE_DEMO_PROFILE === 'true';
   const [page, setPage] = useState<Page>('welcome');
   const [registrationReturnPage, setRegistrationReturnPage] =
     useState<Page>('welcome');
   const [role, setRole] = useState<Role>('patient');
   const [activeTab, setActiveTab] = useState<Tab>('Home');
+  const [guestMode, setGuestMode] = useState(false);
 
   const tabs: {
     name: Tab;
@@ -69,6 +84,10 @@ export default function App() {
     return (
       <WelcomePage
         onLogin={() => setPage('roleSelection')}
+        onGuestAccess={() => {
+          setGuestMode(true);
+          setPage('roleSelection');
+        }}
         onFirstAppointment={() => setPage('appointment')}
         onRegister={() => {
           setRegistrationReturnPage('welcome');
@@ -81,28 +100,35 @@ export default function App() {
   if (page === 'roleSelection') {
     return (
       <RoleSelectionPage
+        demoMode={demoMode || guestMode}
         onSelectRole={(selectedRole) => {
           setRole(selectedRole);
-          setPage('login');
+          if (demoMode || guestMode) {
+            setGuestMode(true);
+            setActiveTab('Profile');
+            setPage('home');
+          } else {
+            setPage('login');
+          }
         }}
         onBack={() => setPage('welcome')}
       />
     );
   }
 
-if (page === 'login') {
-  return (
-    <LoginPage
-      role={role}
-      onBack={() => setPage('roleSelection')}
-    onSuccess={() => setPage('home')}
-      onRegister={() => {
-        setRegistrationReturnPage('login');
-        setPage('patientRegistration');
-      }}
-    />
-  );
-}
+  if (page === 'login') {
+    return (
+      <LoginPage
+        role={role}
+        onBack={() => setPage('roleSelection')}
+        onSuccess={() => setPage('home')}
+        onRegister={() => {
+          setRegistrationReturnPage('login');
+          setPage('patientRegistration');
+        }}
+      />
+    );
+  }
 
   if (page === 'patientRegistration') {
     return (
@@ -125,7 +151,7 @@ if (page === 'login') {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['top']} style={styles.container}>
       <StatusBar style="dark" />
 
       <View style={styles.header}>

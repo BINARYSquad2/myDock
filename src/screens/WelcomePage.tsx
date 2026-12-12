@@ -6,18 +6,20 @@ import { colors } from '../theme';
 import styles from './styles/WelcomePage.styles';
 
 type WelcomePageProps = {
+  onGuestAccess: () => void;
   onFirstAppointment: () => void;
   onLogin: () => void;
   onRegister: () => void;
 };
 
 export default function WelcomePage({
+  onGuestAccess,
   onFirstAppointment,
   onLogin,
   onRegister,
 }: WelcomePageProps) {
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['top']} style={styles.container}>
       <StatusBar style="dark" />
       <View style={styles.content}>
         <View style={styles.brandRow}>
@@ -85,6 +87,21 @@ export default function WelcomePage({
             <Text style={styles.registerLinkText}>Создать карточку пациента</Text>
           </Pressable>
         </View>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={onGuestAccess}
+          style={({ pressed }) => [
+            styles.button,
+            styles.guestButton,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={styles.guestButtonText}>Продолжить без входа</Text>
+        </Pressable>
+        <Text style={styles.guestNotice}>
+          Гостевой режим: только демонстрационные данные
+        </Text>
       </View>
     </SafeAreaView>
   );

@@ -126,6 +126,21 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
+  guestButton: {
+    marginTop: 12,
+    backgroundColor: colors.background,
+  },
+  guestButtonText: {
+    color: colors.muted,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  guestNotice: {
+    marginTop: 6,
+    color: colors.muted,
+    fontSize: 11,
+    textAlign: 'center',
+  },
   pressed: {
     opacity: 0.72,
   },

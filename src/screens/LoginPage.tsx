@@ -29,9 +29,8 @@ export default function LoginPage({
   onRegister,
 }: LoginPageProps) {
   const [mode, setMode] = useState<LoginMode>('login');
-  const [iin, setIin] = useState('');
-  const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -43,15 +42,17 @@ export default function LoginPage({
   };
 
   const submitLogin = () => {
-    if (iin.replace(/\D/g, '').length !== 12) {
-      setNotice('Введите корректный ИИН из 12 цифр.');
+    if (phone.replace(/\D/g, '').length !== 11) {
+      setNotice('Введите номер WhatsApp с кодом страны.');
       return;
     }
     if (!password) {
       setNotice('Введите пароль.');
       return;
     }
-    onSuccess();
+    setNotice(
+      'Вход отключён: MyDoc API 1.1 не предоставляет endpoint авторизации пользователя. Доступ не открыт.',
+    );
   };
 
   const requestRecoveryCode = () => {
@@ -87,7 +88,7 @@ export default function LoginPage({
   const isRecovery = mode === 'recovery';
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['top']} style={styles.container}>
       <StatusBar style="dark" />
       <ScrollView
         contentContainerStyle={styles.content}
@@ -118,7 +119,7 @@ export default function LoginPage({
           <Text style={styles.subtitle}>
             {isRecovery
               ? 'Укажите номер телефона, привязанный к аккаунту'
-              : 'Войдите с помощью ИИН и пароля'}
+              : 'Войдите по номеру WhatsApp и паролю'}
           </Text>
         </View>
 
@@ -204,20 +205,21 @@ export default function LoginPage({
           </View>
         ) : (
           <View style={styles.form}>
-            <Text style={styles.inputLabel}>ИИН</Text>
+            <Text style={styles.inputLabel}>Номер телефона WhatsApp</Text>
             <TextInput
-              accessibilityLabel="ИИН"
-              autoComplete="off"
-              keyboardType="number-pad"
-              maxLength={12}
+              accessibilityLabel="Номер телефона WhatsApp"
+              autoComplete="tel"
+              keyboardType="phone-pad"
+              maxLength={16}
               onChangeText={(value) => {
-                setIin(value.replace(/\D/g, '').slice(0, 12));
+                setPhone(value);
                 setNotice('');
               }}
-              placeholder="Введите 12 цифр"
+              placeholder="+7 700 000 00 00"
               placeholderTextColor={colors.muted}
               style={styles.textInput}
-              value={iin}
+              textContentType="telephoneNumber"
+              value={phone}
             />
 
             <Text style={styles.inputLabel}>Пароль</Text>
