@@ -1,5 +1,5 @@
+import React, { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
 import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import {
   Bell,
@@ -8,11 +8,11 @@ import {
   House,
   UserRound,
 } from 'lucide-react-native';
-import FirstAppointmentPage from './screens/FirstAppointmentPage';
 import LoginPage from './screens/LoginPage';
 import RoleSelectionPage from './screens/RoleSelectionPage';
 import type { Role } from './screens/types';
 import WelcomePage from './screens/WelcomePage';
+import BookingScreen from './src/screens/BookingScreen';
 
 type Tab = 'Home' | 'Visits' | 'History' | 'Profile';
 type Page = 'welcome' | 'roleSelection' | 'login' | 'appointment' | 'home';
@@ -60,7 +60,7 @@ export default function App() {
   }
 
   if (page === 'appointment') {
-    return <FirstAppointmentPage onBack={() => setPage('welcome')} />;
+    return <BookingScreen />;
   }
 
   return (
