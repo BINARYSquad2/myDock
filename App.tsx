@@ -27,7 +27,6 @@ import BookingScreen from './src/screens/BookingScreen';
 import HomePage from './src/screens/HomePage';
 import VisitsPage from './src/screens/VisitsPage';
 import HistoryPage from './src/screens/HistoryPage';
-import ProfilePage from './src/screens/ProfilePage';
 import ServicesPage from './src/screens/ServicesPage';
 import NotificationsPage from './src/screens/NotificationsPage';
 
@@ -78,6 +77,12 @@ function AppContent() {
     Visits: 'Записи',
     History: 'История',
     Profile: 'Профиль',
+  };
+
+  const handleLogout = () => {
+    setGuestMode(false);
+    setActiveTab('Home');
+    setPage('welcome');
   };
 
   if (page === 'welcome') {
@@ -199,7 +204,12 @@ function AppContent() {
         {activeTab === 'History' && <HistoryPage />}
 
         {activeTab === 'Profile' && (
-          <ProfilePage onLogout={() => setPage('welcome')} />
+          <ProfileScreen
+            role={role}
+            demoMode={demoMode || guestMode}
+            onLogout={handleLogout}
+            onOpenBooking={() => setPage('appointment')}
+          />
         )}
       </View>
 

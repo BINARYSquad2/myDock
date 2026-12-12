@@ -861,7 +861,8 @@ export default function ProfileScreen({
                     </Text>
                   </View>
                   <Text numberOfLines={1} style={styles.centerName}>
-                    {profile?.fullName || 'Загрузка...'}
+                    {profile?.fullName ||
+                      (profileError ? 'Профиль недоступен' : 'Загрузка...')}
                   </Text>
                   <Text style={styles.centerRole}>
                     {role === 'doctor' ? 'Врач' : 'Пациент'} · ID {profile?.id || '—'}
@@ -873,7 +874,13 @@ export default function ProfileScreen({
             <View style={styles.accountStatus}>
               <ShieldCheck size={15} color={colors.accent} />
               <Text style={styles.accountStatusText}>
-                {profile?.accountConfirmed ? 'Аккаунт подтверждён' : 'Статус аккаунта не подтверждён'}
+                {profile
+                  ? profile.accountConfirmed
+                    ? 'Аккаунт подтверждён'
+                    : 'Статус аккаунта не подтверждён'
+                  : profileError
+                    ? 'Статус аккаунта недоступен'
+                    : 'Загрузка статуса…'}
               </Text>
             </View>
 
