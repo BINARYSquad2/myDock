@@ -8,19 +8,24 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
+
+	"github.com/joho/godotenv"
 )
 
 const (
-	defaultListenAddr = "127.0.0.1:8080"
-	myDocBaseURL      = "https://api.my-doc.kz/api/"
-	maxRequestBody    = 5 << 20
+	defaultListenAddr            = "127.0.0.1:8080"
+	myDocBaseURL                 = "https://api.my-doc.kz/api/"
+	maxRequestBody               = 5 << 20
+	maxPatientLookupResponseBody = 1 << 20
 )
 
 var collectionEndpoints = map[string]struct{}{
@@ -56,6 +61,77 @@ type rateGate struct {
 	next     time.Time
 }
 
+type ipRateLimitEntry struct {
+	windowStart time.Time
+	count       int
+}
+
+type ipRateLimiter struct {
+	mu       sync.Mutex
+	entries  map[string]ipRateLimitEntry
+	limit    int
+	interval time.Duration
+}
+
+type patientLookupRecord struct {
+	ID int64 `json:"id"`
+}
+
+type upstreamPatientLookupRecord struct {
+	ID  int64  `json:"id"`
+	IIN string `json:"iin"`
+}
+
+type patientLookupEnvelope struct {
+	IsSuccess bool            `json:"IsSuccess"`
+	Error     json.RawMessage `json:"Error"`
+	Data      json.RawMessage `json:"Data"`
+}
+
+type publicPatientLookupResponse struct {
+	IsSuccess  bool                  `json:"IsSuccess"`
+	Error      any                   `json:"Error"`
+	Data       []patientLookupRecord `json:"Data"`
+	Pagination any                   `json:"Pagination"`
+}
+
+func newIPRateLimiter(limit int, interval time.Duration) *ipRateLimiter {
+	return &ipRateLimiter{
+		entries:  make(map[string]ipRateLimitEntry),
+		limit:    limit,
+		interval: interval,
+	}
+}
+
+func (l *ipRateLimiter) allow(clientIP string, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	entry, exists := l.entries[clientIP]
+	if exists && now.Sub(entry.windowStart) < l.interval {
+		if entry.count >= l.limit {
+			return false
+		}
+		entry.count++
+		l.entries[clientIP] = entry
+		return true
+	}
+
+	if !exists && len(l.entries) >= 4096 {
+		for ip, stored := range l.entries {
+			if now.Sub(stored.windowStart) >= l.interval {
+				delete(l.entries, ip)
+			}
+		}
+		if len(l.entries) >= 4096 {
+			return false
+		}
+	}
+
+	l.entries[clientIP] = ipRateLimitEntry{windowStart: now, count: 1}
+	return true
+}
+
 func newRateGate(interval time.Duration) *rateGate {
 	return &rateGate{
 		lock:     make(chan struct{}, 1),
@@ -86,11 +162,13 @@ func (g *rateGate) do(ctx context.Context, action func() error) error {
 }
 
 type apiServer struct {
-	baseURL    *url.URL
-	apiToken   string
-	clientKey  string
-	httpClient *http.Client
-	rateGate   *rateGate
+	baseURL              *url.URL
+	apiToken             string
+	clientKey            string
+	httpClient           *http.Client
+	rateGate             *rateGate
+	patientLookupLimiter *ipRateLimiter
+	patientCreateLimiter *ipRateLimiter
 }
 
 func newAPIServer(baseURL, apiToken, clientKey string, client *http.Client, interval time.Duration) (*apiServer, error) {
@@ -112,11 +190,13 @@ func newAPIServer(baseURL, apiToken, clientKey string, client *http.Client, inte
 	}
 
 	return &apiServer{
-		baseURL:    parsedURL,
-		apiToken:   apiToken,
-		clientKey:  clientKey,
-		httpClient: client,
-		rateGate:   newRateGate(interval),
+		baseURL:              parsedURL,
+		apiToken:             apiToken,
+		clientKey:            clientKey,
+		httpClient:           client,
+		rateGate:             newRateGate(interval),
+		patientLookupLimiter: newIPRateLimiter(5, time.Minute),
+		patientCreateLimiter: newIPRateLimiter(5, time.Minute),
 	}, nil
 }
 
@@ -133,11 +213,6 @@ func (s *apiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-API-Key")), []byte(s.clientKey)) != 1 {
-		writeError(w, http.StatusUnauthorized, "unauthorized")
-		return
-	}
-
 	endpoint, allowedMethods, ok := resolveEndpoint(r.URL.Path)
 	if !ok {
 		writeError(w, http.StatusNotFound, "not_found")
@@ -146,6 +221,26 @@ func (s *apiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !containsMethod(allowedMethods, r.Method) {
 		w.Header().Set("Allow", strings.Join(allowedMethods, ", "))
 		writeError(w, http.StatusMethodNotAllowed, "method_not_allowed")
+		return
+	}
+
+	publicPatientLookup := isPublicPatientLookupRequest(r)
+	if !isPublicEndpoint(endpoint, r.Method) && !publicPatientLookup &&
+		subtle.ConstantTimeCompare([]byte(r.Header.Get("X-API-Key")), []byte(s.clientKey)) != 1 {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	if publicPatientLookup &&
+		!s.patientLookupLimiter.allow(requestClientIP(r), time.Now()) {
+		w.Header().Set("Retry-After", "60")
+		writeError(w, http.StatusTooManyRequests, "rate_limited")
+		return
+	}
+	if endpoint == "patients" && r.Method == http.MethodPost &&
+		!s.patientCreateLimiter.allow(requestClientIP(r), time.Now()) {
+		w.Header().Set("Retry-After", "60")
+		writeError(w, http.StatusTooManyRequests, "rate_limited")
 		return
 	}
 
@@ -175,6 +270,12 @@ func (s *apiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	targetURL.Path = strings.TrimRight(targetURL.Path, "/") + "/" + endpoint
 	targetURL.RawPath = ""
 	targetURL.RawQuery = r.URL.RawQuery
+	if publicPatientLookup {
+		targetURL.RawQuery = url.Values{
+			"iin":   {r.URL.Query().Get("iin")},
+			"limit": {"1"},
+		}.Encode()
+	}
 
 	upstreamRequest, err := http.NewRequestWithContext(r.Context(), r.Method, targetURL.String(), strings.NewReader(string(body)))
 	if err != nil {
@@ -198,6 +299,26 @@ func (s *apiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		defer response.Body.Close()
 
+		if publicPatientLookup {
+			body, readErr := io.ReadAll(io.LimitReader(response.Body, maxPatientLookupResponseBody+1))
+			if readErr != nil {
+				return fmt.Errorf("read MY-DOC patient lookup response: %w", readErr)
+			}
+			if len(body) > maxPatientLookupResponseBody {
+				return errors.New("MY-DOC patient lookup response is too large")
+			}
+			sanitizedBody, sanitizeErr := sanitizePatientLookupResponse(body, r.URL.Query().Get("iin"))
+			if sanitizeErr != nil {
+				return fmt.Errorf("sanitize MY-DOC patient lookup response: %w", sanitizeErr)
+			}
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			responseStarted = true
+			w.WriteHeader(response.StatusCode)
+			_, writeErr := w.Write(sanitizedBody)
+			return writeErr
+		}
+
 		if contentType := response.Header.Get("Content-Type"); contentType != "" {
 			w.Header().Set("Content-Type", contentType)
 		}
@@ -215,6 +336,71 @@ func (s *apiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadGateway, "upstream_request_failed")
 		}
 	}
+}
+
+func isPublicEndpoint(endpoint, method string) bool {
+	if method == http.MethodGet {
+		return endpoint == "branches" || endpoint == "countries" || endpoint == "patientsources"
+	}
+	return endpoint == "patients" && method == http.MethodPost
+}
+
+func isPublicPatientLookupRequest(r *http.Request) bool {
+	if r.Method != http.MethodGet || r.URL.Path != "/api/patients" {
+		return false
+	}
+	query := r.URL.Query()
+	values, ok := query["iin"]
+	if !ok || len(values) != 1 || len(query) != 1 {
+		return false
+	}
+	return len(values[0]) == 12 && isDigits(values[0])
+}
+
+func sanitizePatientLookupResponse(body []byte, expectedIIN string) ([]byte, error) {
+	var envelope patientLookupEnvelope
+	if err := json.Unmarshal(body, &envelope); err != nil {
+		return nil, fmt.Errorf("decode MY-DOC response: %w", err)
+	}
+	if !envelope.IsSuccess {
+		return json.Marshal(publicPatientLookupResponse{
+			IsSuccess: false,
+			Error:     "Не удалось выполнить поиск пациента.",
+			Data:      []patientLookupRecord{},
+		})
+	}
+
+	var upstreamRecords []upstreamPatientLookupRecord
+	if len(envelope.Data) > 0 && string(envelope.Data) != "null" {
+		if err := json.Unmarshal(envelope.Data, &upstreamRecords); err != nil {
+			return nil, fmt.Errorf("decode MY-DOC patient records: %w", err)
+		}
+	}
+	if len(upstreamRecords) > 1 {
+		return nil, errors.New("MY-DOC returned multiple patients for a unique IIN")
+	}
+	records := make([]patientLookupRecord, 0, len(upstreamRecords))
+	for _, record := range upstreamRecords {
+		if record.ID <= 0 {
+			return nil, errors.New("MY-DOC returned an invalid patient ID")
+		}
+		if record.IIN == expectedIIN {
+			records = append(records, patientLookupRecord{ID: record.ID})
+		}
+	}
+
+	return json.Marshal(publicPatientLookupResponse{
+		IsSuccess: true,
+		Data:      records,
+	})
+}
+
+func requestClientIP(r *http.Request) string {
+	clientIP, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err == nil {
+		return clientIP
+	}
+	return r.RemoteAddr
 }
 
 func resolveEndpoint(requestPath string) (string, []string, bool) {
@@ -289,7 +475,37 @@ func writeMYDocValidationError(w http.ResponseWriter, message string) {
 	})
 }
 
+func loadDotEnv() error {
+	for _, path := range []string{"backend/.env", ".env"} {
+		loaded, err := loadDotEnvFile(path)
+		if err != nil {
+			return err
+		}
+		if loaded {
+			return nil
+		}
+	}
+	return nil
+}
+
+func loadDotEnvFile(path string) (bool, error) {
+	if _, err := os.Stat(path); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		return false, fmt.Errorf("check %s: %w", path, err)
+	}
+	if err := godotenv.Load(path); err != nil {
+		return false, fmt.Errorf("load %s: %w", path, err)
+	}
+	return true, nil
+}
+
 func main() {
+	if err := loadDotEnv(); err != nil {
+		log.Fatal(err)
+	}
+
 	listenAddr := os.Getenv("LISTEN_ADDR")
 	if listenAddr == "" {
 		listenAddr = defaultListenAddr

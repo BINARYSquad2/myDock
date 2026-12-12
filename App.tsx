@@ -9,16 +9,25 @@ import {
   UserRound,
 } from 'lucide-react-native';
 import LoginPage from './screens/LoginPage';
+import PatientRegistrationPage from './screens/PatientRegistrationPage';
 import RoleSelectionPage from './screens/RoleSelectionPage';
 import type { Role } from './screens/types';
 import WelcomePage from './screens/WelcomePage';
 import BookingScreen from './src/screens/BookingScreen';
 
 type Tab = 'Home' | 'Visits' | 'History' | 'Profile';
-type Page = 'welcome' | 'roleSelection' | 'login' | 'appointment' | 'home';
+type Page =
+  | 'welcome'
+  | 'roleSelection'
+  | 'login'
+  | 'patientRegistration'
+  | 'appointment'
+  | 'home';
 
 export default function App() {
   const [page, setPage] = useState<Page>('welcome');
+  const [registrationReturnPage, setRegistrationReturnPage] =
+    useState<Page>('welcome');
   const [role, setRole] = useState<Role>('patient');
   const [activeTab, setActiveTab] = useState<Tab>('Home');
 
@@ -37,6 +46,10 @@ export default function App() {
       <WelcomePage
         onLogin={() => setPage('roleSelection')}
         onFirstAppointment={() => setPage('appointment')}
+        onRegister={() => {
+          setRegistrationReturnPage('welcome');
+          setPage('patientRegistration');
+        }}
       />
     );
   }
@@ -55,7 +68,20 @@ export default function App() {
 
   if (page === 'login') {
     return (
-      <LoginPage role={role} onBack={() => setPage('roleSelection')} />
+      <LoginPage
+        role={role}
+        onBack={() => setPage('roleSelection')}
+        onRegister={() => {
+          setRegistrationReturnPage('login');
+          setPage('patientRegistration');
+        }}
+      />
+    );
+  }
+
+  if (page === 'patientRegistration') {
+    return (
+      <PatientRegistrationPage onBack={() => setPage(registrationReturnPage)} />
     );
   }
 

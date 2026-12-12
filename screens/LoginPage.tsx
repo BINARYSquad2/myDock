@@ -14,9 +14,10 @@ import styles from './styles/LoginPage.styles';
 type LoginPageProps = {
   role: Role;
   onBack: () => void;
+  onRegister: () => void;
 };
 
-export default function LoginPage({ role, onBack }: LoginPageProps) {
+export default function LoginPage({ role, onBack, onRegister }: LoginPageProps) {
   const isDoctor = role === 'doctor';
   const [method, setMethod] = useState<'password' | 'code'>('password');
   const [phone, setPhone] = useState('');
@@ -150,8 +151,8 @@ export default function LoginPage({ role, onBack }: LoginPageProps) {
             />
             {!isDoctor ? (
               <Text style={styles.helpText}>
-                Если вы впервые записываетесь в клинику, аккаунт создаётся в
-                процессе записи. Для помощи с паролем обратитесь в клинику.
+                API MyDoc позволяет создать карточку пациента, но не аккаунт
+                для входа. Для доступа обратитесь в клинику.
               </Text>
             ) : null}
           </>
@@ -187,6 +188,18 @@ export default function LoginPage({ role, onBack }: LoginPageProps) {
           </>
         )}
         {notice ? <Text style={styles.noticeText}>{notice}</Text> : null}
+        {!isDoctor ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onRegister}
+            style={({ pressed }) => [
+              styles.secondaryAction,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.secondaryActionText}>Создать карточку пациента</Text>
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           onPress={submit}

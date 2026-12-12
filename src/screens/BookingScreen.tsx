@@ -365,10 +365,12 @@ export default function BookingScreen() {
                       </View>
                       <View style={styles.cardBody}>
                         <Text style={styles.cardTitle}>{b.name}</Text>
-                        <View style={styles.cardMetaRow}>
-                          <MapPin size={14} color="#64748B" />
-                          <Text style={styles.cardSubtitle}>{b.address}</Text>
-                        </View>
+                        {b.address ? (
+                          <View style={styles.cardMetaRow}>
+                            <MapPin size={14} color="#64748B" />
+                            <Text style={styles.cardSubtitle}>{b.address}</Text>
+                          </View>
+                        ) : null}
                       </View>
                       <ChevronRight size={20} color={active ? '#2563EB' : '#94A3B8'} />
                     </TouchableOpacity>
