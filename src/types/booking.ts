@@ -1,7 +1,7 @@
 export interface BranchDto {
   id: string;
   name: string;
-  address: string;
+  address?: string;
 }
 
 export interface ServiceDto {
@@ -10,6 +10,7 @@ export interface ServiceDto {
   title: string;
   priceKzt: number;
   durationMin: number;
+  durationSeconds: number;
 }
 
 export interface StaffDto {
@@ -27,19 +28,37 @@ export interface SlotDto {
   isPast?: boolean;
 }
 
+export interface CountryDto {
+  id: string;
+  name: string;
+  code: string;
+  prefix: string;
+}
+
+export interface PatientSourceDto {
+  id: string;
+  name: string;
+}
+
 export interface PatientInputDto {
   iin: string;
   fullName: string;
   phone: string;
+  birthDate: string;
+  sex: '0' | '1';
 }
 
 export interface CreateAppointmentInputDto {
   branchId: string;
   serviceId: string;
   staffId: string;
-  slotId: string;
   date: string;
   time: string;
+  countryId: string;
+  sourceId: string;
+  branchName: string;
+  serviceTitle: string;
+  staffName: string;
   patient: PatientInputDto;
 }
 
@@ -60,7 +79,9 @@ export type BookingErrorCode =
   | 'NETWORK_ERROR'
   | 'API_UNAVAILABLE'
   | 'EMPTY_DATA'
-  | 'VALIDATION_ERROR';
+  | 'VALIDATION_ERROR'
+  | 'API_CONTRACT'
+  | 'API_ERROR';
 
 export class BookingApiError extends Error {
   code: BookingErrorCode;
@@ -74,8 +95,16 @@ export interface BookingService {
   getBranches(): Promise<BranchDto[]>;
   getServices(branchId: string): Promise<ServiceDto[]>;
   getStaff(branchId: string, serviceId: string): Promise<StaffDto[]>;
-  getSlots(branchId: string, serviceId: string, staffId: string, date: string): Promise<SlotDto[]>;
+  getCountries(): Promise<CountryDto[]>;
+  getPatientSources(): Promise<PatientSourceDto[]>;
+  getSlots(branchId: string, serviceId: string, staffId: string, date: string, durationSeconds: number): Promise<SlotDto[]>;
   createAppointment(input: CreateAppointmentInputDto): Promise<AppointmentRecordDto>;
-  rescheduleAppointment(appointmentId: string, newSlotId: string, date: string, time: string): Promise<AppointmentRecordDto>;
+  rescheduleAppointment(
+    appointmentId: string,
+    staffId: string,
+    serviceId: string,
+    date: string,
+    time: string,
+  ): Promise<AppointmentRecordDto>;
   cancelAppointment(appointmentId: string): Promise<AppointmentRecordDto>;
 }

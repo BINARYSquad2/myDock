@@ -1,0 +1,72 @@
+import { StyleSheet } from 'react-native';
+import { colors } from '../../theme';
+
+export default StyleSheet.create({
+  content: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 32 },
+  title: { color: colors.text, fontSize: 28, lineHeight: 34, fontWeight: '800' },
+  subtitle: { color: colors.muted, fontSize: 14, marginTop: 5, marginBottom: 20 },
+  segment: {
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: colors.borderSubtle,
+    padding: 4,
+    flexDirection: 'row',
+  },
+  segmentItem: {
+    flex: 1,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segmentItemActive: {
+    backgroundColor: colors.surface,
+  },
+  segmentText: { color: colors.muted, fontSize: 14, fontWeight: '700' },
+  segmentTextActive: { color: colors.accent },
+  emptyCard: {
+    minHeight: 300,
+    marginTop: 18,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  emptyIcon: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: colors.accentTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTitle: {
+    color: colors.text,
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: '800',
+    marginTop: 16,
+  },
+  emptySubtitle: {
+    color: colors.muted,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 5,
+    textAlign: 'center',
+  },
+  primaryButton: {
+    height: 52,
+    borderRadius: 14,
+    backgroundColor: colors.accent,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 22,
+    paddingHorizontal: 18,
+  },
+  primaryButtonText: { color: colors.surface, fontSize: 14, fontWeight: '800' },
+  pressed: { opacity: 0.72, transform: [{ scale: 0.985 }] },
+});

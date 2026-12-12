@@ -1,9 +1,10 @@
+import { colors } from '../../theme';
 import { StyleSheet } from 'react-native';
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
   },
   content: {
     paddingHorizontal: 24,
@@ -18,7 +19,7 @@ const styles = StyleSheet.create({
     marginLeft: -8,
   },
   title: {
-    color: '#1D2C46',
+    color: colors.text,
     fontSize: 27,
     lineHeight: 34,
     fontWeight: '700',
@@ -26,7 +27,7 @@ const styles = StyleSheet.create({
   subtitle: {
     marginTop: 8,
     marginBottom: 24,
-    color: '#77869A',
+    color: colors.muted,
     fontSize: 14,
     lineHeight: 21,
   },
@@ -35,21 +36,22 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#E8EDF4',
+    borderColor: colors.border,
     borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: colors.surface,
   },
   roleIcon: {
     width: 42,
     height: 42,
     borderRadius: 13,
-    backgroundColor: '#EDF4FF',
+    backgroundColor: colors.accentTint,
     alignItems: 'center',
     justifyContent: 'center',
   },
   doctorIcon: {
-    backgroundColor: '#EAF8F3',
+    backgroundColor: colors.accentTint,
   },
   roleText: {
     flex: 1,
@@ -57,13 +59,13 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   roleTitle: {
-    color: '#25334A',
+    color: colors.text,
     fontSize: 16,
     fontWeight: '600',
   },
   roleDescription: {
     marginTop: 4,
-    color: '#77869A',
+    color: colors.muted,
     fontSize: 12,
     lineHeight: 17,
   },
