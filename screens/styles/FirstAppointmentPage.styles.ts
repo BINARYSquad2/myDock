@@ -1,0 +1,215 @@
+import { StyleSheet } from 'react-native';
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  content: {
+    paddingHorizontal: 24,
+    paddingTop: 10,
+    paddingBottom: 32,
+  },
+  backButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 18,
+    marginLeft: -8,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  title: {
+    color: '#1D2C46',
+    fontSize: 27,
+    lineHeight: 34,
+    fontWeight: '700',
+  },
+  stepCount: {
+    color: '#77869A',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  progressTrack: {
+    height: 4,
+    marginTop: 14,
+    marginBottom: 16,
+    overflow: 'hidden',
+    borderRadius: 2,
+    backgroundColor: '#E8EDF4',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 2,
+    backgroundColor: '#4A8BFF',
+  },
+  demoBanner: {
+    marginBottom: 20,
+    paddingVertical: 9,
+    paddingHorizontal: 11,
+    borderRadius: 10,
+    backgroundColor: '#FFF5E7',
+  },
+  demoBannerText: {
+    color: '#9B6124',
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  stepTitle: {
+    marginBottom: 6,
+    color: '#25334A',
+    fontSize: 19,
+    fontWeight: '700',
+  },
+  stepDescription: {
+    marginBottom: 16,
+    color: '#77869A',
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  choiceCard: {
+    minHeight: 68,
+    marginBottom: 9,
+    padding: 13,
+    borderWidth: 1,
+    borderColor: '#E3E9F1',
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  choiceCardSelected: {
+    borderColor: '#4A8BFF',
+    backgroundColor: '#F6F9FF',
+  },
+  choiceText: {
+    flex: 1,
+    marginRight: 12,
+  },
+  choiceTitle: {
+    color: '#25334A',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  choiceDetail: {
+    marginTop: 4,
+    color: '#8290A2',
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  radio: {
+    width: 19,
+    height: 19,
+    borderWidth: 1.5,
+    borderColor: '#C4CEDA',
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioSelected: {
+    borderColor: '#4A8BFF',
+  },
+  radioDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: '#4A8BFF',
+  },
+  inputLabel: {
+    marginBottom: 7,
+    color: '#25334A',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  textInput: {
+    height: 50,
+    marginBottom: 17,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: '#E1E7EF',
+    borderRadius: 13,
+    color: '#25334A',
+    fontSize: 15,
+  },
+  inlineOptions: {
+    flexDirection: 'row',
+    marginBottom: 17,
+  },
+  inlineOption: {
+    minHeight: 42,
+    marginRight: 8,
+    paddingHorizontal: 13,
+    borderWidth: 1,
+    borderColor: '#E1E7EF',
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inlineOptionSelected: {
+    borderColor: '#4A8BFF',
+    backgroundColor: '#F2F7FF',
+  },
+  inlineOptionText: {
+    color: '#77869A',
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  inlineOptionTextSelected: {
+    color: '#3978DB',
+    fontWeight: '700',
+  },
+  privacyNote: {
+    marginTop: -3,
+    color: '#8A96A6',
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  summaryCard: {
+    marginBottom: 6,
+    padding: 15,
+    borderWidth: 1,
+    borderColor: '#E8EDF4',
+    borderRadius: 14,
+  },
+  summaryRow: {
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EEF1F5',
+  },
+  summaryLabel: {
+    color: '#8290A2',
+    fontSize: 12,
+  },
+  summaryValue: {
+    marginTop: 4,
+    color: '#25334A',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  errorText: {
+    marginTop: 10,
+    color: '#C03D52',
+    fontSize: 13,
+  },
+  continueButton: {
+    height: 52,
+    marginTop: 18,
+    borderRadius: 15,
+    backgroundColor: '#4A8BFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  continueButtonText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  pressed: {
+    opacity: 0.72,
+  },
+});
+
+export default styles;
