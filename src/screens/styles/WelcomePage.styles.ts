@@ -115,6 +115,17 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
+  registerLink: {
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  registerLinkText: {
+    color: colors.accent,
+    fontSize: 14,
+    fontWeight: '700',
+  },
   pressed: {
     opacity: 0.72,
   },

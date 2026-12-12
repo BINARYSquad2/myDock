@@ -364,10 +364,12 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
                       </View>
                       <View style={styles.cardBody}>
                         <Text style={styles.cardTitle}>{b.name}</Text>
-                        <View style={styles.cardMetaRow}>
-                          <MapPin size={14} color={colors.muted} />
-                          <Text style={styles.cardSubtitle}>{b.address}</Text>
-                        </View>
+                        {b.address ? (
+                          <View style={styles.cardMetaRow}>
+                            <MapPin size={14} color={colors.muted} />
+                            <Text style={styles.cardSubtitle}>{b.address}</Text>
+                          </View>
+                        ) : null}
                       </View>
                       <ChevronRight size={20} color={active ? colors.accent : colors.muted} />
                     </TouchableOpacity>

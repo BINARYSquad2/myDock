@@ -77,11 +77,28 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (!response.ok) {
     const object = asObject(payload);
-    const message = getString(object.message || object.error);
+    const message = getString(object.Error || object.message || object.error);
     throw new BookingApiError(
       getErrorCode(response.status),
       message || 'Сервис временно недоступен.'
     );
+  }
+
+  const envelope = asObject(payload);
+  if ('IsSuccess' in envelope) {
+    if (envelope.IsSuccess !== true) {
+      throw new BookingApiError(
+        getErrorCode(response.status),
+        getString(envelope.Error) || 'MY-DOC не выполнил запрос.'
+      );
+    }
+    if (!('Data' in envelope)) {
+      throw new BookingApiError(
+        'API_UNAVAILABLE',
+        'MY-DOC вернул ответ без данных.'
+      );
+    }
+    return envelope.Data as T;
   }
 
   return payload as T;

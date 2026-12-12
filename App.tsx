@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -10,24 +11,31 @@ import {
   Plus,
   UserRound,
 } from 'lucide-react-native';
+
 import LoginPage from './src/screens/LoginPage';
 import RoleSelectionPage from './src/screens/RoleSelectionPage';
-import type { Role } from './src/screens/types';
 import WelcomePage from './src/screens/WelcomePage';
+import PatientRegistrationPage from './src/screens/PatientRegistrationPage';
+
+import type { Role } from './src/screens/types';
+
 import BookingScreen from './src/screens/BookingScreen';
 import HomePage from './src/screens/HomePage';
 import VisitsPage from './src/screens/VisitsPage';
 import HistoryPage from './src/screens/HistoryPage';
 import ProfilePage from './src/screens/ProfilePage';
 import ServicesPage from './src/screens/ServicesPage';
-import NotificationsPage from './src/screens/NotificationsPage.tsx';
+import NotificationsPage from './src/screens/NotificationsPage';
+
 import { colors } from './src/theme';
 
 type Tab = 'Home' | 'Visits' | 'History' | 'Profile';
+
 type Page =
   | 'welcome'
   | 'roleSelection'
   | 'login'
+  | 'patientRegistration'
   | 'appointment'
   | 'home'
   | 'services'
@@ -35,6 +43,8 @@ type Page =
 
 export default function App() {
   const [page, setPage] = useState<Page>('welcome');
+  const [registrationReturnPage, setRegistrationReturnPage] =
+    useState<Page>('welcome');
   const [role, setRole] = useState<Role>('patient');
   const [activeTab, setActiveTab] = useState<Tab>('Home');
 
@@ -47,6 +57,7 @@ export default function App() {
     { name: 'History', icon: ClipboardPlus },
     { name: 'Profile', icon: UserRound },
   ];
+
   const tabLabels: Record<Tab, string> = {
     Home: 'Главная',
     Visits: 'Записи',
@@ -59,6 +70,10 @@ export default function App() {
       <WelcomePage
         onLogin={() => setPage('roleSelection')}
         onFirstAppointment={() => setPage('appointment')}
+        onRegister={() => {
+          setRegistrationReturnPage('welcome');
+          setPage('patientRegistration');
+        }}
       />
     );
   }
@@ -75,12 +90,24 @@ export default function App() {
     );
   }
 
-  if (page === 'login') {
+if (page === 'login') {
+  return (
+    <LoginPage
+      role={role}
+      onBack={() => setPage('roleSelection')}
+    onSuccess={() => setPage('home')}
+      onRegister={() => {
+        setRegistrationReturnPage('login');
+        setPage('patientRegistration');
+      }}
+    />
+  );
+}
+
+  if (page === 'patientRegistration') {
     return (
-      <LoginPage
-        role={role}
-        onBack={() => setPage('roleSelection')}
-        onSuccess={() => setPage('home')}
+      <PatientRegistrationPage
+        onBack={() => setPage(registrationReturnPage)}
       />
     );
   }
@@ -114,6 +141,7 @@ export default function App() {
                   : 'Профиль'}
           </Text>
         </View>
+
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Notifications"
@@ -137,10 +165,13 @@ export default function App() {
             onOpenServices={() => setPage('services')}
           />
         )}
+
         {activeTab === 'Visits' && (
           <VisitsPage onBookAppointment={() => setPage('appointment')} />
         )}
+
         {activeTab === 'History' && <HistoryPage />}
+
         {activeTab === 'Profile' && (
           <ProfilePage onLogout={() => setPage('welcome')} />
         )}
@@ -149,6 +180,7 @@ export default function App() {
       <View style={styles.bottomNavigation}>
         {tabs.map(({ name, icon: Icon }, index) => {
           const active = activeTab === name;
+
           return (
             <React.Fragment key={name}>
               {index === 2 && (
@@ -162,10 +194,15 @@ export default function App() {
                       pressed && styles.fabPressed,
                     ]}
                   >
-                    <Plus size={25} color={colors.surface} strokeWidth={2.5} />
+                    <Plus
+                      size={25}
+                      color={colors.surface}
+                      strokeWidth={2.5}
+                    />
                   </Pressable>
                 </View>
               )}
+
               <Pressable
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
@@ -180,6 +217,7 @@ export default function App() {
                   color={active ? colors.accent : colors.muted}
                   strokeWidth={active ? 2.2 : 1.8}
                 />
+
                 <Text
                   style={[
                     styles.tabLabel,

@@ -17,11 +17,17 @@ type LoginPageProps = {
   role: Role;
   onBack: () => void;
   onSuccess: () => void;
+  onRegister: () => void;
 };
 
 type LoginMode = 'login' | 'recovery';
 
-export default function LoginPage({ role, onBack, onSuccess }: LoginPageProps) {
+export default function LoginPage({
+  role,
+  onBack,
+  onSuccess,
+  onRegister,
+}: LoginPageProps) {
   const [mode, setMode] = useState<LoginMode>('login');
   const [iin, setIin] = useState('');
   const [password, setPassword] = useState('');
@@ -261,6 +267,21 @@ export default function LoginPage({ role, onBack, onSuccess }: LoginPageProps) {
             {isRecovery ? 'Сохранить новый пароль' : 'Войти'}
           </Text>
         </Pressable>
+
+        {!isRecovery && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onRegister}
+            style={({ pressed }) => [
+              styles.registerLink,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.registerLinkText}>
+              Нет карточки пациента? Зарегистрироваться
+            </Text>
+          </Pressable>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
