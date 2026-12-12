@@ -8,11 +8,12 @@ import {
   House,
   UserRound,
 } from 'lucide-react-native';
-import LoginPage from './screens/LoginPage';
-import RoleSelectionPage from './screens/RoleSelectionPage';
-import type { Role } from './screens/types';
-import WelcomePage from './screens/WelcomePage';
+import LoginPage from './src/screens/LoginPage';
+import RoleSelectionPage from './src/screens/RoleSelectionPage';
+import type { Role } from './src/screens/types';
+import WelcomePage from './src/screens/WelcomePage';
 import BookingScreen from './src/screens/BookingScreen';
+import { colors } from './src/theme';
 
 type Tab = 'Home' | 'Visits' | 'History' | 'Profile';
 type Page = 'welcome' | 'roleSelection' | 'login' | 'appointment' | 'home';
@@ -60,7 +61,7 @@ export default function App() {
   }
 
   if (page === 'appointment') {
-    return <BookingScreen />;
+    return <BookingScreen onBack={() => setPage('welcome')} />;
   }
 
   return (
@@ -76,7 +77,7 @@ export default function App() {
             pressed && styles.notificationPressed,
           ]}
         >
-          <Bell size={22} color="#4A8BFF" strokeWidth={1.8} />
+          <Bell size={22} color={colors.accent} strokeWidth={1.8} />
         </Pressable>
       </View>
 
@@ -98,7 +99,7 @@ export default function App() {
             >
               <Icon
                 size={22}
-                color={active ? '#4A8BFF' : '#8A9AAF'}
+                color={active ? colors.accent : colors.muted}
                 strokeWidth={active ? 2.2 : 1.8}
               />
               <Text
@@ -120,7 +121,7 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.background,
   },
   header: {
     height: 64,
@@ -133,12 +134,12 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#D7E6FF',
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   notificationPressed: {
-    backgroundColor: '#F2F6FF',
+    backgroundColor: colors.accentTint,
   },
   emptyContent: {
     flex: 1,
@@ -146,7 +147,7 @@ const styles = StyleSheet.create({
   bottomNavigation: {
     height: 92,
     borderTopWidth: 1,
-    borderTopColor: '#EEF1F5',
+    borderTopColor: colors.borderSubtle,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 8,
@@ -160,11 +161,11 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     marginTop: 7,
-    color: '#667895',
+    color: colors.muted,
     fontSize: 12,
   },
   activeTabLabel: {
-    color: '#4A8BFF',
+    color: colors.accent,
     fontWeight: '700',
   },
   pressed: {

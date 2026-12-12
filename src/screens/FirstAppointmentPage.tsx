@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { ArrowLeft } from 'lucide-react-native';
+import { colors } from '../theme';
 import styles from './styles/FirstAppointmentPage.styles';
 
 type FirstAppointmentPageProps = {
@@ -153,7 +154,7 @@ export default function FirstAppointmentPage({
           onPress={goBack}
           style={styles.backButton}
         >
-          <ArrowLeft size={22} color="#25334A" />
+          <ArrowLeft size={22} color={colors.text} />
         </Pressable>
         <View style={styles.header}>
           <Text style={styles.title}>Первая запись</Text>
@@ -260,7 +261,7 @@ export default function FirstAppointmentPage({
               autoCapitalize="words"
               onChangeText={setFullName}
               placeholder="Имя, фамилия и отчество"
-              placeholderTextColor="#9AA6B5"
+              placeholderTextColor={colors.muted}
               style={styles.textInput}
               value={fullName}
             />
@@ -270,7 +271,7 @@ export default function FirstAppointmentPage({
               keyboardType="numbers-and-punctuation"
               onChangeText={setBirthDate}
               placeholder="ДД.ММ.ГГГГ"
-              placeholderTextColor="#9AA6B5"
+              placeholderTextColor={colors.muted}
               style={styles.textInput}
               value={birthDate}
             />
@@ -281,7 +282,7 @@ export default function FirstAppointmentPage({
               keyboardType="phone-pad"
               onChangeText={setPhone}
               placeholder="+7 7XX XXX XX XX"
-              placeholderTextColor="#9AA6B5"
+              placeholderTextColor={colors.muted}
               style={styles.textInput}
               textContentType="telephoneNumber"
               value={phone}
@@ -360,7 +361,7 @@ export default function FirstAppointmentPage({
               placeholder={
                 isResident ? 'Введите ИИН' : 'Введите номер паспорта'
               }
-              placeholderTextColor="#9AA6B5"
+              placeholderTextColor={colors.muted}
               style={styles.textInput}
               value={isResident ? iin : passport}
             />

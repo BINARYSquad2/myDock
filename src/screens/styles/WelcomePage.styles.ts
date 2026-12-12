@@ -1,18 +1,21 @@
+import { colors } from '../../theme';
 import { StyleSheet } from 'react-native';
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
   },
   content: {
+    flex: 1,
+    justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 20,
   },
   title: {
-    marginTop: 54,
+    width: '100%',
     marginBottom: 30,
-    color: '#1D2C46',
+    color: colors.text,
     fontSize: 30,
     lineHeight: 38,
     fontWeight: '700',
@@ -25,21 +28,21 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   primaryButton: {
-    backgroundColor: '#F5CED7',
+    backgroundColor: colors.accentSoft,
   },
   primaryButtonText: {
-    color: '#A12C48',
+    color: colors.accent,
     fontSize: 16,
     fontWeight: '700',
   },
   secondaryButton: {
     marginTop: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#AFCBFF',
+    borderColor: colors.accentBorder,
   },
   secondaryButtonText: {
-    color: '#3978DB',
+    color: colors.accent,
     fontSize: 16,
     fontWeight: '600',
   },

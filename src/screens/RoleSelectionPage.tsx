@@ -6,6 +6,7 @@ import {
   Pressable,
 } from 'react-native';
 import { ArrowLeft, Stethoscope, UserRound } from 'lucide-react-native';
+import { colors } from '../theme';
 import type { Role } from './types';
 import styles from './styles/RoleSelectionPage.styles';
 
@@ -28,7 +29,7 @@ export default function RoleSelectionPage({
           onPress={onBack}
           style={styles.backButton}
         >
-          <ArrowLeft size={22} color="#25334A" />
+          <ArrowLeft size={22} color={colors.text} />
         </Pressable>
         <Text style={styles.title}>Выберите способ входа</Text>
         <Text style={styles.subtitle}>
@@ -41,7 +42,7 @@ export default function RoleSelectionPage({
           style={({ pressed }) => [styles.roleCard, pressed && styles.pressed]}
         >
           <View style={styles.roleIcon}>
-            <UserRound size={24} color="#3978DB" />
+            <UserRound size={24} color={colors.accent} />
           </View>
           <View style={styles.roleText}>
             <Text style={styles.roleTitle}>Войти как пациент</Text>
@@ -49,7 +50,7 @@ export default function RoleSelectionPage({
               Запись к врачу и доступ к медицинским документам
             </Text>
           </View>
-          <ArrowLeft size={18} color="#8A9AAF" style={styles.forwardArrow} />
+          <ArrowLeft size={18} color={colors.muted} style={styles.forwardArrow} />
         </Pressable>
 
         <Pressable
@@ -58,7 +59,7 @@ export default function RoleSelectionPage({
           style={({ pressed }) => [styles.roleCard, pressed && styles.pressed]}
         >
           <View style={[styles.roleIcon, styles.doctorIcon]}>
-            <Stethoscope size={24} color="#1F9B7A" />
+            <Stethoscope size={24} color={colors.accent} />
           </View>
           <View style={styles.roleText}>
             <Text style={styles.roleTitle}>Войти как врач</Text>
@@ -66,7 +67,7 @@ export default function RoleSelectionPage({
               Работа с расписанием и карточками пациентов
             </Text>
           </View>
-          <ArrowLeft size={18} color="#8A9AAF" style={styles.forwardArrow} />
+          <ArrowLeft size={18} color={colors.muted} style={styles.forwardArrow} />
         </Pressable>
       </View>
     </SafeAreaView>

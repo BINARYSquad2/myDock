@@ -1,3 +1,4 @@
+import { colors } from '../theme';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -62,7 +63,11 @@ const STEP_TITLES: Record<BookingStep, string> = {
   result: 'Готово',
 };
 
-export default function BookingScreen() {
+type BookingScreenProps = {
+  onBack: () => void;
+};
+
+export default function BookingScreen({ onBack }: BookingScreenProps) {
   const [step, setStep] = useState<BookingStep>('branch');
   const [loading, setLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -186,6 +191,10 @@ export default function BookingScreen() {
 
   function handleBack() {
     setErrorMsg(null);
+    if (step === 'branch' || step === 'result') {
+      onBack();
+      return;
+    }
     setStep(getPreviousBookingStep(step));
   }
 
@@ -278,51 +287,41 @@ export default function BookingScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.topBar}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityState={{ disabled: isSubmitting || loading }}
+          accessibilityLabel={
+            step === 'branch' || step === 'result' ? 'На главную' : 'Назад'
+          }
+          disabled={isSubmitting || loading}
+          onPress={handleBack}
+          activeOpacity={0.72}
+          style={styles.headerBackButton}
+        >
+          <ArrowLeft size={20} color={colors.text} />
+        </TouchableOpacity>
         <View style={styles.brandMark}>
-          <View style={styles.brandIcon}>
-            <Stethoscope size={20} color="#FFFFFF" strokeWidth={2.2} />
-          </View>
-          <View>
-            <Text style={styles.brandTitle}>MyDoc</Text>
-            <Text style={styles.brandSubtitle}>Онлайн-запись</Text>
-          </View>
+          <Text style={styles.brandTitle}>MyDoc</Text>
+          <Text style={styles.brandSubtitle}>Онлайн-запись</Text>
         </View>
-        {step !== 'branch' && step !== 'result' && (
-          <View style={styles.secureBadge}>
-            <ShieldCheck size={16} color="#2563EB" />
-          </View>
-        )}
       </View>
 
       {step !== 'result' && (
-        <View style={styles.progressWrap}>
-          {BOOKING_STEPS.map((item, index) => {
-            const currentIndex = BOOKING_STEPS.indexOf(step);
-            const complete = index < currentIndex;
-            const active = index === currentIndex;
-            return (
-              <View key={item} style={styles.progressItem}>
-                <View
-                  style={[
-                    styles.progressDot,
-                    complete && styles.progressDotComplete,
-                    active && styles.progressDotActive,
-                  ]}
-                >
-                  {complete ? (
-                    <Check size={12} color="#FFFFFF" strokeWidth={3} />
-                  ) : (
-                    <Text style={[styles.progressDotText, active && styles.progressDotTextActive]}>
-                      {index + 1}
-                    </Text>
-                  )}
-                </View>
-                {index < BOOKING_STEPS.length - 1 && (
-                  <View style={[styles.progressLine, complete && styles.progressLineComplete]} />
-                )}
-              </View>
-            );
-          })}
+        <View style={styles.progressSection}>
+          <View style={styles.progressMeta}>
+            <Text style={styles.progressLabel}>{STEP_TITLES[step]}</Text>
+            <Text style={styles.progressCount}>
+              Шаг {BOOKING_STEPS.indexOf(step) + 1} из {BOOKING_STEPS.length}
+            </Text>
+          </View>
+          <View style={styles.progressTrack}>
+            <View
+              style={[
+                styles.progressFill,
+                { width: `${((BOOKING_STEPS.indexOf(step) + 1) / BOOKING_STEPS.length) * 100}%` },
+              ]}
+            />
+          </View>
         </View>
       )}
 
@@ -339,7 +338,7 @@ export default function BookingScreen() {
 
         {loading ? (
           <View style={styles.centerBox}>
-            <ActivityIndicator size="large" color="#2563EB" />
+            <ActivityIndicator size="large" color={colors.accent} />
             <Text style={styles.mutedText}>Загрузка данных...</Text>
           </View>
         ) : (
@@ -361,16 +360,16 @@ export default function BookingScreen() {
                       activeOpacity={0.75}
                     >
                       <View style={[styles.cardIcon, active && styles.cardIconActive]}>
-                        <Building2 size={22} color={active ? '#FFFFFF' : '#2563EB'} />
+                        <Building2 size={22} color={active ? colors.surface : colors.accent} />
                       </View>
                       <View style={styles.cardBody}>
                         <Text style={styles.cardTitle}>{b.name}</Text>
                         <View style={styles.cardMetaRow}>
-                          <MapPin size={14} color="#64748B" />
+                          <MapPin size={14} color={colors.muted} />
                           <Text style={styles.cardSubtitle}>{b.address}</Text>
                         </View>
                       </View>
-                      <ChevronRight size={20} color={active ? '#2563EB' : '#94A3B8'} />
+                      <ChevronRight size={20} color={active ? colors.accent : colors.muted} />
                     </TouchableOpacity>
                   );
                 })}
@@ -397,19 +396,19 @@ export default function BookingScreen() {
                         activeOpacity={0.75}
                       >
                         <View style={[styles.cardIcon, active && styles.cardIconActive]}>
-                          <Stethoscope size={22} color={active ? '#FFFFFF' : '#2563EB'} />
+                          <Stethoscope size={22} color={active ? colors.surface : colors.accent} />
                         </View>
                         <View style={styles.cardBody}>
                           <Text style={styles.cardTitle}>{s.title}</Text>
                           <View style={styles.cardMetaRow}>
-                            <Clock3 size={14} color="#64748B" />
+                            <Clock3 size={14} color={colors.muted} />
                             <Text style={styles.cardSubtitle}>{s.durationMin} мин</Text>
                             <Text style={styles.metaDivider}>•</Text>
-                            <CreditCard size={14} color="#64748B" />
+                            <CreditCard size={14} color={colors.muted} />
                             <Text style={styles.cardSubtitle}>{s.priceKzt} ₸</Text>
                           </View>
                         </View>
-                        <ChevronRight size={20} color={active ? '#2563EB' : '#94A3B8'} />
+                        <ChevronRight size={20} color={active ? colors.accent : colors.muted} />
                       </TouchableOpacity>
                     );
                   })
@@ -437,13 +436,13 @@ export default function BookingScreen() {
                         activeOpacity={0.75}
                       >
                         <View style={styles.avatar}>
-                          <UserRound size={24} color="#2563EB" />
+                          <UserRound size={24} color={colors.accent} />
                         </View>
                         <View style={styles.cardBody}>
                           <Text style={styles.cardTitle}>{st.fullName}</Text>
                           <Text style={styles.cardSubtitle}>{st.roleTitle}</Text>
                         </View>
-                        <ChevronRight size={20} color={active ? '#2563EB' : '#94A3B8'} />
+                        <ChevronRight size={20} color={active ? colors.accent : colors.muted} />
                       </TouchableOpacity>
                     );
                   })
@@ -484,7 +483,7 @@ export default function BookingScreen() {
                 <Text style={styles.sectionLabel}>Свободное время</Text>
                 {slots.length === 0 ? (
                   <View style={styles.emptyState}>
-                    <CalendarDays size={28} color="#94A3B8" />
+                    <CalendarDays size={28} color={colors.muted} />
                     <Text style={styles.emptyTitle}>Нет свободных окон</Text>
                     <Text style={styles.emptyText}>Выберите другую дату приема</Text>
                   </View>
@@ -501,7 +500,7 @@ export default function BookingScreen() {
                         >
                           <Clock3
                             size={16}
-                            color={isSel ? '#FFFFFF' : '#64748B'}
+                            color={isSel ? colors.accent : colors.muted}
                           />
                           <Text style={[styles.chipText, isSel && styles.chipTextActive]}>
                             {sl.time}
@@ -531,7 +530,7 @@ export default function BookingScreen() {
                     keyboardType="number-pad"
                     maxLength={12}
                     placeholder="12 цифр"
-                    placeholderTextColor="#94A3B8"
+                    placeholderTextColor={colors.muted}
                     value={iin}
                     onChangeText={setIin}
                   />
@@ -540,7 +539,7 @@ export default function BookingScreen() {
                   <TextInput
                     style={styles.input}
                     placeholder="Например, Асан Ермеков"
-                    placeholderTextColor="#94A3B8"
+                    placeholderTextColor={colors.muted}
                     value={fullName}
                     onChangeText={setFullName}
                   />
@@ -550,13 +549,13 @@ export default function BookingScreen() {
                     style={styles.input}
                     keyboardType="phone-pad"
                     placeholder="+7 700 000 00 00"
-                    placeholderTextColor="#94A3B8"
+                    placeholderTextColor={colors.muted}
                     value={phone}
                     onChangeText={setPhone}
                   />
                 </View>
                 <View style={styles.securityNote}>
-                  <ShieldCheck size={18} color="#2563EB" />
+                  <ShieldCheck size={18} color={colors.accent} />
                   <Text style={styles.securityText}>
                     Данные используются только для оформления записи
                   </Text>
@@ -573,21 +572,21 @@ export default function BookingScreen() {
                 </View>
                 <View style={styles.summaryCard}>
                   <View style={styles.summaryItem}>
-                    <Building2 size={18} color="#2563EB" />
+                    <Building2 size={18} color={colors.accent} />
                     <View style={styles.summaryBody}>
                       <Text style={styles.summaryLabel}>Филиал</Text>
                       <Text style={styles.summaryValue}>{selectedBranch?.name}</Text>
                     </View>
                   </View>
                   <View style={styles.summaryItem}>
-                    <Stethoscope size={18} color="#2563EB" />
+                    <Stethoscope size={18} color={colors.accent} />
                     <View style={styles.summaryBody}>
                       <Text style={styles.summaryLabel}>Услуга</Text>
                       <Text style={styles.summaryValue}>{selectedService?.title}</Text>
                     </View>
                   </View>
                   <View style={styles.summaryItem}>
-                    <UserRound size={18} color="#2563EB" />
+                    <UserRound size={18} color={colors.accent} />
                     <View style={styles.summaryBody}>
                       <Text style={styles.summaryLabel}>Специалист</Text>
                       <Text style={styles.summaryValue}>{selectedStaff?.fullName}</Text>
@@ -595,7 +594,7 @@ export default function BookingScreen() {
                   </View>
                   <View style={styles.summaryDivider} />
                   <View style={styles.summaryItem}>
-                    <CalendarDays size={18} color="#2563EB" />
+                    <CalendarDays size={18} color={colors.accent} />
                     <View style={styles.summaryBody}>
                       <Text style={styles.summaryLabel}>Дата и время</Text>
                       <Text style={styles.summaryStrong}>
@@ -604,7 +603,7 @@ export default function BookingScreen() {
                     </View>
                   </View>
                   <View style={styles.summaryItem}>
-                    <ShieldCheck size={18} color="#2563EB" />
+                    <ShieldCheck size={18} color={colors.accent} />
                     <View style={styles.summaryBody}>
                       <Text style={styles.summaryLabel}>Пациент</Text>
                       <Text style={styles.summaryValue}>{fullName}</Text>
@@ -624,9 +623,9 @@ export default function BookingScreen() {
                     ]}
                   >
                     {appointment.status === 'CANCELLED' ? (
-                      <ArrowLeft size={30} color="#DC2626" />
+                      <ArrowLeft size={30} color={colors.danger} />
                     ) : (
-                      <Check size={34} color="#FFFFFF" strokeWidth={3} />
+                      <Check size={34} color={colors.surface} strokeWidth={3} />
                     )}
                   </View>
                   <Text style={styles.resultTitle}>
@@ -640,14 +639,14 @@ export default function BookingScreen() {
                 </View>
                 <View style={styles.summaryCard}>
                   <View style={styles.summaryItem}>
-                    <Building2 size={18} color="#2563EB" />
+                    <Building2 size={18} color={colors.accent} />
                     <View style={styles.summaryBody}>
                       <Text style={styles.summaryLabel}>Филиал</Text>
                       <Text style={styles.summaryValue}>{appointment.branchName}</Text>
                     </View>
                   </View>
                   <View style={styles.summaryItem}>
-                    <Stethoscope size={18} color="#2563EB" />
+                    <Stethoscope size={18} color={colors.accent} />
                     <View style={styles.summaryBody}>
                       <Text style={styles.summaryLabel}>Услуга</Text>
                       <Text style={styles.summaryValue}>{appointment.serviceTitle}</Text>
@@ -655,7 +654,7 @@ export default function BookingScreen() {
                   </View>
                   {appointment.date ? (
                     <View style={styles.summaryItem}>
-                      <CalendarDays size={18} color="#2563EB" />
+                      <CalendarDays size={18} color={colors.accent} />
                       <View style={styles.summaryBody}>
                         <Text style={styles.summaryLabel}>Дата и время</Text>
                         <Text style={styles.summaryStrong}>
@@ -681,52 +680,53 @@ export default function BookingScreen() {
         )}
       </ScrollView>
 
-      <View style={styles.bottomBar}>
-        {step !== 'branch' && step !== 'result' && (
-          <TouchableOpacity style={styles.backBtn} disabled={isSubmitting} onPress={handleBack}>
-            <ArrowLeft size={20} color="#334155" />
-          </TouchableOpacity>
-        )}
+      {(
+        step === 'slot' ||
+        step === 'patient' ||
+        step === 'confirm' ||
+        step === 'result'
+      ) && (
+        <View style={styles.bottomBar}>
+          {step === 'slot' && (
+            <TouchableOpacity
+              style={[styles.primaryBtn, !selectedSlot && styles.btnDisabled]}
+              disabled={!selectedSlot}
+              onPress={() => setStep('patient')}
+            >
+              <Text style={styles.primaryBtnText}>Далее к данным</Text>
+            </TouchableOpacity>
+          )}
 
-        {step === 'slot' && (
-          <TouchableOpacity
-            style={[styles.primaryBtn, !selectedSlot && styles.btnDisabled]}
-            disabled={!selectedSlot}
-            onPress={() => setStep('patient')}
-          >
-            <Text style={styles.primaryBtnText}>Далее к данным</Text>
-          </TouchableOpacity>
-        )}
+          {step === 'patient' && (
+            <TouchableOpacity
+              style={styles.primaryBtn}
+              onPress={() => {
+                if (validatePatientForm()) setStep('confirm');
+              }}
+            >
+              <Text style={styles.primaryBtnText}>К подтверждению</Text>
+            </TouchableOpacity>
+          )}
 
-        {step === 'patient' && (
-          <TouchableOpacity
-            style={styles.primaryBtn}
-            onPress={() => {
-              if (validatePatientForm()) setStep('confirm');
-            }}
-          >
-            <Text style={styles.primaryBtnText}>К подтверждению</Text>
-          </TouchableOpacity>
-        )}
+          {step === 'confirm' && (
+            <TouchableOpacity
+              style={[styles.primaryBtn, isSubmitting && styles.btnDisabled]}
+              disabled={isSubmitting}
+              onPress={handleConfirmBooking}
+            >
+              <Text style={styles.primaryBtnText}>
+                {isSubmitting ? 'Сохраняем...' : 'Подтвердить запись'}
+              </Text>
+            </TouchableOpacity>
+          )}
 
-        {step === 'confirm' && (
-          <TouchableOpacity
-            style={[styles.primaryBtn, isSubmitting && styles.btnDisabled]}
-            disabled={isSubmitting}
-            onPress={handleConfirmBooking}
-          >
-            <Text style={styles.primaryBtnText}>
-              {isSubmitting ? 'Сохраняем...' : 'Подтвердить запись'}
-            </Text>
-          </TouchableOpacity>
-        )}
-
-        {step === 'result' && (
-          <TouchableOpacity style={styles.primaryBtn} onPress={handleReset}>
-            <Text style={styles.primaryBtnText}>Новая запись</Text>
-          </TouchableOpacity>
-        )}
-      </View>
+          {step === 'result' && (
+            <TouchableOpacity style={styles.primaryBtn} onPress={handleReset}>
+              <Text style={styles.primaryBtnText}>Новая запись</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
     </SafeAreaView>
   );
 }
