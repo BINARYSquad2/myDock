@@ -1,7 +1,7 @@
-import { colors } from '../../theme';
+import { colors, themed } from '../../theme';
 import { StyleSheet } from 'react-native';
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.surface,
@@ -75,6 +75,6 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.72,
   },
-});
+}));
 
 export default styles;

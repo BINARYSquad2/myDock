@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
-import { colors } from '../../theme';
+import { colors, themed } from '../../theme';
 
-export default StyleSheet.create({
+export default themed(() => StyleSheet.create({
   content: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 32 },
   title: { color: colors.text, fontSize: 28, lineHeight: 34, fontWeight: '800' },
   subtitle: { color: colors.muted, fontSize: 14, marginTop: 5, marginBottom: 20 },
@@ -82,7 +82,7 @@ export default StyleSheet.create({
   primaryButton: {
     minHeight: 52,
     borderRadius: 14,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.solid,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -90,6 +90,6 @@ export default StyleSheet.create({
     marginTop: 22,
     paddingHorizontal: 18,
   },
-  primaryButtonText: { color: colors.surface, fontSize: 14, fontWeight: '800' },
+  primaryButtonText: { color: colors.onAccent, fontSize: 14, fontWeight: '800' },
   pressed: { opacity: 0.72, transform: [{ scale: 0.985 }] },
-});
+}));

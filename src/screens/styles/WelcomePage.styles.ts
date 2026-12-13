@@ -1,7 +1,7 @@
-import { colors } from '../../theme';
+import { colors, themed } from '../../theme';
 import { StyleSheet } from 'react-native';
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.surface,
@@ -20,7 +20,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.solid,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -35,7 +35,7 @@ const styles = StyleSheet.create({
     marginTop: 22,
     marginBottom: 12,
     borderRadius: 26,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.solid,
     padding: 24,
     justifyContent: 'center',
     overflow: 'hidden',
@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   title: {
-    color: colors.surface,
+    color: colors.onAccent,
     fontSize: 28,
     lineHeight: 35,
     fontWeight: '800',
@@ -99,10 +99,10 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     flexDirection: 'row', gap: 10,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.solid,
   },
   primaryButtonText: {
-    color: colors.surface,
+    color: colors.onAccent,
     fontSize: 16,
     fontWeight: '700',
   },
@@ -146,6 +146,6 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.8, transform: [{ scale: 0.985 }],
   },
-});
+}));
 
 export default styles;

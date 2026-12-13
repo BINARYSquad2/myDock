@@ -164,3 +164,44 @@ test('patient autofill is scoped to a single patient session', () => {
   assert.equal(auth.getRememberedPatient(), undefined);
   auth.clearAuthSession();
 });
+
+test('preferences persist and refresh shared styles and translations', async () => {
+  const { themed, colors } = require('../src/theme.ts');
+  const styles = themed(() => ({ bg: colors.background }));
+  const light = styles.bg;
+  const { updatePreferences, preferences, loadPreferences } = require('../src/preferences.ts');
+  const { tr } = require('../src/i18n.ts');
+  await updatePreferences({ dark: true, language: 'kk', visits: false });
+  assert.equal(tr('Настройки'), 'Баптаулар');
+  assert.notEqual(styles.bg, light);
+  const saved = memory.get('mydock.preferences.v1');
+  await updatePreferences({ dark: false, language: 'en', visits: true });
+  assert.equal(styles.bg, light);
+  assert.equal(tr('Тёмный режим'), 'Dark mode');
+  memory.set('mydock.preferences.v1', saved);
+  await loadPreferences();
+  assert.equal(preferences().visits, false);
+  assert.equal(tr('Врачи'), 'Дәрігерлер');
+  assert.notEqual(styles.bg, light);
+});
+
+test('catalog provides doctors, diagnostics and labs in demo', async () => {
+  const { serviceTitle, categoryMatches } = require('../src/services/catalog.ts');
+  const { demoBooking } = require('../src/services/demoBooking.ts');
+  assert.equal(serviceTitle('УЗИ почее'), 'УЗИ почек');
+  assert.equal(serviceTitle('УЗИ почек'), 'УЗИ почек');
+  assert.equal(categoryMatches('Консультация инфекциониста', 'diagnostics'), false);
+  const data = (await Promise.all((await demoBooking.getBranches()).map(b => demoBooking.getServices(b.id)))).flat();
+  for (const category of ['diagnostics','labs']) {
+    const service = data.find(x => categoryMatches(x.title, category));
+    assert.ok(service);
+    assert.ok((await demoBooking.getStaff(service.branchId, service.id)).length);
+  }
+});
+
+test('charts do not mix patients of one doctor in one clinic', () => {
+  const { chartFor } = require('../src/services/doctorFlow.ts');
+  const visit = { id: '1', patientId: 'p', staffId: 'd', branchId: 'a', time: '12:00', date: '01.01.2026' };
+  const prior = { ...visit, id: '2', time: '11:00', protocol: {} };
+  assert.deepEqual(chartFor([prior, { ...prior, id: '3', patientId: 'another' }], visit), [prior]);
+});

@@ -1,36 +1,36 @@
 import { StyleSheet } from 'react-native';
-import { colors } from '../../theme';
+import { colors, themed } from '../../theme';
 
-const card = { backgroundColor: colors.surface, borderRadius: 20, borderWidth: 1, borderColor: colors.border };
-export default StyleSheet.create({
+const card = () => ({ backgroundColor: colors.surface, borderRadius: 20, borderWidth: 1, borderColor: colors.border });
+export default themed(() => StyleSheet.create({
   content: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 30 },
-  heroCard: { borderRadius: 24, padding: 20, paddingBottom: 16, backgroundColor: colors.accent, overflow: 'hidden' },
+  heroCard: { borderRadius: 24, padding: 20, paddingBottom: 16, backgroundColor: colors.solid, overflow: 'hidden' },
   halo: { position: 'absolute', width: 250, height: 250, top: -66, right: -115, borderRadius: 125, borderWidth: 38, borderColor: 'rgba(255,255,255,0.09)' },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  kicker: { flex: 1, color: colors.surface, fontSize: 14, fontWeight: '600' },
-  badge: { backgroundColor: 'rgba(255,255,255,0.17)', borderRadius: 10, paddingHorizontal: 9, paddingVertical: 4, color: colors.surface, fontWeight: '800', fontSize: 10, letterSpacing: 1 },
-  heroTitle: { color: colors.surface, fontWeight: '800', fontSize: 27, marginTop: 18, letterSpacing: -0.6 },
-  heroBody: { color: colors.surface, fontSize: 16, fontWeight: '600', marginTop: 6 },
+  kicker: { flex: 1, color: colors.onAccent, fontSize: 14, fontWeight: '600' },
+  badge: { backgroundColor: 'rgba(255,255,255,0.17)', borderRadius: 10, paddingHorizontal: 9, paddingVertical: 4, color: colors.onAccent, fontWeight: '800', fontSize: 10, letterSpacing: 1 },
+  heroTitle: { color: colors.onAccent, fontWeight: '800', fontSize: 27, marginTop: 18, letterSpacing: -0.6 },
+  heroBody: { color: colors.onAccent, fontSize: 16, fontWeight: '600', marginTop: 6 },
   doctor: { color: '#E8F2FF', fontSize: 14, marginTop: 4 },
   footer: { marginTop: 18, paddingTop: 13, borderTopWidth: 1, borderColor: 'rgba(255,255,255,0.25)', gap: 7, flexDirection: 'row', alignItems: 'center' },
-  draft: { ...card, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16, marginTop: 12, borderColor: colors.accentBorder },
+  draft: { ...card(), flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16, marginTop: 12, borderColor: colors.accentBorder },
   time: { color: colors.accent, fontSize: 13, fontWeight: '700', minWidth: 60 },
   done: { color: colors.muted, textDecorationLine: 'line-through' },
   actions: { flexDirection: 'row', gap: 12, marginTop: 14 },
-  action: { ...card, flex: 1, padding: 14 },
+  action: { ...card(), flex: 1, padding: 14 },
   icon: { width: 42, height: 42, borderRadius: 14, backgroundColor: colors.accentTint, alignItems: 'center', justifyContent: 'center' },
   mint: { backgroundColor: colors.secondaryTint },
   actionTitle: { marginTop: 12, fontSize: 15, fontWeight: '800', color: colors.text },
   meta: { fontSize: 13, color: colors.muted, marginTop: 4 },
   section: { marginTop: 24, marginBottom: 12, fontSize: 19, fontWeight: '800', color: colors.text },
-  plan: { ...card, padding: 16, gap: 12 },
+  plan: { ...card(), padding: 16, gap: 12 },
   grow: { flex: 1 },
   title: { fontSize: 16, color: colors.text, fontWeight: '700' },
   track: { height: 7, borderRadius: 5, backgroundColor: colors.borderSubtle },
   fill: { height: 7, borderRadius: 5, backgroundColor: colors.secondary },
   detail: { color: colors.text, fontSize: 13, lineHeight: 19 },
-  list: { ...card, marginTop: 12, paddingHorizontal: 16 },
+  list: { ...card(), marginTop: 12, paddingHorizontal: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58 },
   hint: { color: colors.muted, fontSize: 13, marginTop: 16, lineHeight: 19 },
   pressed: { opacity: 0.78, transform: [{ scale: 0.988 }] },
-});
+}));

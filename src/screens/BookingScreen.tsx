@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { testStand } from '../services/apiBase';
 import { readDraft, storeDraft, type BookingTarget } from '../services/bookingDraft';
 import ConnectionStatus from './ConnectionStatus';
@@ -163,14 +164,14 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
 
   const dateOptions = useMemo(
     () => [
-      { label: 'Сегодня', value: getAlmatyDateIso(0) },
-      { label: 'Завтра', value: getAlmatyDateIso(1) },
-      { label: 'Через 2 дня', value: getAlmatyDateIso(2) },
+      { label: tr('Сегодня'), value: getAlmatyDateIso(0) },
+      { label: tr('Завтра'), value: getAlmatyDateIso(1) },
+      { label: tr('Через 2 дня'), value: getAlmatyDateIso(2) },
       ...(knownPatient ? Array.from({ length: 11 }, (_, i) => ({
-        label: ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'][new Date(getAlmatyDateIso(i+3)).getUTCDay()],
+        label: [tr('Вс'), tr('Пн'), tr('Вт'), tr('Ср'), tr('Чт'), tr('Пт'), tr('Сб')][new Date(getAlmatyDateIso(i+3)).getUTCDay()],
         value: getAlmatyDateIso(i+3),
       })) : []),
-      ...(extraDate > getAlmatyDateIso(knownPatient ? 13 : 2) ? [{ label: followUp ? 'По плану' : 'Доступно', value: extraDate }] : []),
+      ...(extraDate > getAlmatyDateIso(knownPatient ? 13 : 2) ? [{ label: followUp ? tr('По плану') : tr('Доступно'), value: extraDate }] : []),
     ],
     [extraDate, knownPatient, followUp]
   );
@@ -194,13 +195,13 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
       if (!kazakhstan) {
         throw new BookingApiError(
           'API_CONTRACT',
-          'В справочнике MyDoc не найдена страна Казахстан (KZ).'
+          tr('В справочнике MyDoc не найдена страна Казахстан (KZ).')
         );
       }
       if (sourceList.length === 0) {
         throw new BookingApiError(
           'EMPTY_DATA',
-          'MyDoc не вернул доступные источники пациентов.'
+          tr('MyDoc не вернул доступные источники пациентов.')
         );
       }
       setCountries(countryList);
@@ -211,7 +212,7 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
       setStep(quick ? 'confirm' : 'patient');
     } catch (error) {
       if (requestId === requestSequence.current) {
-        setErrorMsg(error instanceof Error ? error.message : 'Не удалось загрузить справочники.');
+        setErrorMsg(error instanceof Error ? error.message : tr('Не удалось загрузить справочники.'));
       }
     } finally {
       if (requestId === requestSequence.current) setLoading(false);
@@ -243,7 +244,7 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
       }
     } catch (err) {
       if (requestId === requestSequence.current) {
-        setErrorMsg(err instanceof Error ? err.message : 'Ошибка загрузки услуг.');
+        setErrorMsg(err instanceof Error ? err.message : tr('Ошибка загрузки услуг.'));
       }
     } finally {
       if (requestId === requestSequence.current) setLoading(false);
@@ -257,14 +258,14 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
     try {
       const api = getBookingService();
       const branch = list.find(item => item.id === target.branchId);
-      if (!branch) throw new Error('Филиал недоступен. Выберите другой.');
+      if (!branch) throw new Error(tr('Филиал недоступен. Выберите другой.'));
       const services = await api.getServices(branch.id);
       const service = services.find(item => item.id === target.serviceId);
-      if (!service) throw new Error('Услуга недоступна. Выберите её заново.');
+      if (!service) throw new Error(tr('Услуга недоступна. Выберите её заново.'));
       if (requestId !== requestSequence.current) return;
       const staff = await api.getStaff(branch.id, service.id);
       const doctor = staff.find(item => item.id === target.staffId);
-      if (!doctor) throw new Error('У врача нет свободных окон. Выберите другого специалиста.');
+      if (!doctor) throw new Error(tr('У врача нет свободных окон. Выберите другого специалиста.'));
       if (requestId !== requestSequence.current) return;
       const available = await api.getSlots(branch.id, service.id, doctor.id, target.date, service.durationSeconds);
       if (requestId !== requestSequence.current) return;
@@ -280,10 +281,10 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
       setSlots(fresh);
       setSelectedSlot(slot ?? null);
       setDraftSaved(!!slot);
-      if (target.time && !slot) setErrorMsg('Выбранное время уже занято. Выберите другое окно.');
+      if (target.time && !slot) setErrorMsg(tr('Выбранное время уже занято. Выберите другое окно.'));
       setStep(isDemo() && !first && slot ? 'confirm' : 'slot');
     } catch (error) {
-      if (requestId === requestSequence.current) setErrorMsg(error instanceof Error ? error.message : 'Не удалось проверить расписание');
+      if (requestId === requestSequence.current) setErrorMsg(error instanceof Error ? error.message : tr('Не удалось проверить расписание'));
     } finally {
       if (requestId === requestSequence.current) setLoading(false);
     }
@@ -308,11 +309,11 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
       if (target) await resume(target, data);
       else if (preferred) await handleSelectBranch(preferred, initialStaff);
       if (data.length === 0) {
-        setErrorMsg('Список филиалов пуст.');
+        setErrorMsg(tr('Список филиалов пуст.'));
       }
     } catch (err) {
       if (requestId === requestSequence.current) {
-        setErrorMsg(err instanceof Error ? err.message : 'Не удалось загрузить филиалы.');
+        setErrorMsg(err instanceof Error ? err.message : tr('Не удалось загрузить филиалы.'));
       }
     } finally {
       if (requestId === requestSequence.current) setLoading(false);
@@ -341,10 +342,10 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
       if (requestId !== requestSequence.current) return;
       setStaffList(list);
       setStep('staff');
-      if (preferredDoctor && !preferred) setErrorMsg('Выбранный специалист не оказывает эту услугу. Ниже другие доступные врачи.');
+      if (preferredDoctor && !preferred) setErrorMsg(tr('Выбранный специалист не оказывает эту услугу. Ниже другие доступные врачи.'));
     } catch (err) {
       if (requestId === requestSequence.current) {
-        setErrorMsg(err instanceof Error ? err.message : 'Ошибка загрузки специалистов.');
+        setErrorMsg(err instanceof Error ? err.message : tr('Ошибка загрузки специалистов.'));
       }
     } finally {
       if (requestId === requestSequence.current) setLoading(false);
@@ -374,7 +375,7 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
       setSlots(validSlots);
     } catch (err) {
       if (requestId === requestSequence.current) {
-        setErrorMsg(err instanceof Error ? err.message : 'Ошибка загрузки слотов.');
+        setErrorMsg(err instanceof Error ? err.message : tr('Ошибка загрузки слотов.'));
       }
     } finally {
       if (requestId === requestSequence.current) setLoading(false);
@@ -407,7 +408,7 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
     setUncertain(false);
     setErrorMsg(null);
     void storeDraft(target).then(() => setDraftSaved(true)).catch(() =>
-      setErrorMsg('Черновик не сохранён. Можно продолжить на этом экране.'));
+      setErrorMsg(tr('Черновик не сохранён. Можно продолжить на этом экране.')));
   }
 
   function handleBack() {
@@ -426,23 +427,23 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
   function validatePatientForm(): boolean {
     const cleanIin = iin.replace(/\D/g, '');
     if (!validDateOfBirth(birthDate)) {
-      setErrorMsg('Введите существующую дату рождения в формате ДД.ММ.ГГГГ.');
+      setErrorMsg(tr('Введите существующую дату рождения в формате ДД.ММ.ГГГГ.'));
       return false;
     }
     if (!validKazakhIin(cleanIin, birthDate)) {
-      setErrorMsg('ИИН не прошёл проверку даты рождения и контрольной цифры.');
+      setErrorMsg(tr('ИИН не прошёл проверку даты рождения и контрольной цифры.'));
       return false;
     }
     if (fullName.trim().length < 2) {
-      setErrorMsg('Укажите имя пациента.');
+      setErrorMsg(tr('Укажите имя пациента.'));
       return false;
     }
     if (!/^7\d{10}$/.test(phone.replace(/\D/g, ''))) {
-      setErrorMsg('Введите номер Казахстана: код 7 и 10 цифр.');
+      setErrorMsg(tr('Введите номер Казахстана: код 7 и 10 цифр.'));
       return false;
     }
     if (!countryId || !sourceId) {
-      setErrorMsg('Не удалось определить страну или источник пациента из справочника MyDoc.');
+      setErrorMsg(tr('Не удалось определить страну или источник пациента из справочника MyDoc.'));
       return false;
     }
     setErrorMsg(null);
@@ -464,7 +465,7 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
           selectedStaff.id, selectedSlot.date, selectedService.durationSeconds);
         if (isPastAlmatySlot(selectedSlot.date, selectedSlot.time) ||
             !fresh.some(s => s.date === selectedSlot.date && s.time === selectedSlot.time)) {
-          throw new BookingApiError('SLOT_TAKEN', 'Это время уже недоступно. Выберите другое окно.');
+          throw new BookingApiError('SLOT_TAKEN', tr('Это время уже недоступно. Выберите другое окно.'));
         }
       }
       sent = true;
@@ -519,7 +520,7 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
           setDraft(pending);
           void storeDraft(pending).catch(() => {});
         }
-        setErrorMsg('Клиника могла получить запись. Уточните статус у администратора до повторной отправки.');
+        setErrorMsg(tr('Клиника могла получить запись. Уточните статус у администратора до повторной отправки.'));
       } else if (err instanceof BookingApiError && err.code === 'SLOT_TAKEN') {
         setSelectedSlot(null);
         setStep('slot');
@@ -528,7 +529,7 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
           setErrorMsg(err.message);
         }
       } else {
-        setErrorMsg(err instanceof Error ? err.message : 'Не удалось создать запись.');
+        setErrorMsg(err instanceof Error ? err.message : tr('Не удалось создать запись.'));
       }
     } finally {
       submitLock.current = false;
@@ -538,10 +539,10 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
 
   async function handleCancelAppointment() {
     if (!appointment || isSubmitting) return;
-    Alert.alert('Отменить запись?', `Запись ${appointment.id} будет отменена.`, [
-      { text: 'Оставить', style: 'cancel' },
+    Alert.alert(tr('Отменить запись?'), `Запись ${appointment.id} будет отменена.`, [
+      { text: tr('Оставить'), style: 'cancel' },
       {
-        text: 'Отменить запись',
+        text: tr('Отменить запись'),
         style: 'destructive',
         onPress: async () => {
           setIsSubmitting(true);
@@ -552,7 +553,7 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
               ? { ...current, status: updated.status }
               : updated);
           } catch (err) {
-            setErrorMsg(err instanceof Error ? err.message : 'Ошибка отмены.');
+            setErrorMsg(err instanceof Error ? err.message : tr('Ошибка отмены.'));
           } finally {
             setIsSubmitting(false);
           }
@@ -577,7 +578,7 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
           accessibilityRole="button"
           accessibilityState={{ disabled: isSubmitting }}
           accessibilityLabel={
-            step === 'branch' || step === 'result' ? 'На главную' : 'Назад'
+            step === 'branch' || step === 'result' ? tr('На главную') : tr('Назад')
           }
           disabled={isSubmitting}
           onPress={handleBack}
@@ -587,8 +588,8 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
           <ArrowLeft size={20} color={colors.text} />
         </TouchableOpacity>
         <View style={styles.brandMark}>
-          <Text style={styles.brandTitle}>{knownPatient ? 'Запись · тестовая МИС' : first ? 'Первая запись' : 'Запись на приём'}</Text>
-          <Text style={styles.brandSubtitle}>{isDemo() ? 'Демо · только на устройстве' : 'Онлайн-запись'}</Text>
+          <Text style={styles.brandTitle}>{knownPatient ? tr('Запись · тестовая МИС') : first ? tr('Первая запись') : tr('Запись на приём')}</Text>
+          <Text style={styles.brandSubtitle}>{isDemo() ? tr('Демо · только на устройстве') : tr('Онлайн-запись')}</Text>
         </View>
       </View>
 
@@ -596,9 +597,9 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
       {step !== 'result' && (
         <View style={styles.progressSection}>
           <View style={styles.progressMeta}>
-            <Text style={styles.progressLabel}>{STEP_TITLES[step]}</Text>
+            <Text style={styles.progressLabel}>{tr(STEP_TITLES[step])}</Text>
             <Text style={styles.progressCount}>
-              Шаг {steps.indexOf(step) + 1} из {steps.length}
+              {tr("Шаг")} {steps.indexOf(step) + 1} {tr("из")} {steps.length}
             </Text>
           </View>
           <View style={styles.progressTrack}>
@@ -621,17 +622,17 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
       >
         {step === 'branch' && draft && !loading && (
           <View style={styles.draftCard}>
-            <Text style={styles.cardTitle}>{draft.uncertain ? 'Статус записи неизвестен' : 'Продолжить запись'}</Text>
-            <Text style={styles.cardSubtitle}>{draft.date.split('-').reverse().join('.')} · {draft.time} · черновик</Text>
-            <Text style={styles.cardSubtitle}>{draft.uncertain ? 'Уточните статус в клинике, прежде чем создавать новую запись.' : 'Время ещё не забронировано'}</Text>
+            <Text style={styles.cardTitle}>{draft.uncertain ? tr('Статус записи неизвестен') : tr('Продолжить запись')}</Text>
+            <Text style={styles.cardSubtitle}>{draft.date.split('-').reverse().join('.')} · {draft.time} {tr("· черновик")}</Text>
+            <Text style={styles.cardSubtitle}>{draft.uncertain ? tr('Уточните статус в клинике, прежде чем создавать новую запись.') : tr('Время ещё не забронировано')}</Text>
             <View style={{ flexDirection: 'row', gap: 16 }}>
               {!draft.uncertain && <TouchableOpacity style={styles.textAction} onPress={() => branches.length ? resume(draft, branches) : loadBranches()}>
-                <Text style={styles.chipTextActive}>Проверить время</Text>
+                <Text style={styles.chipTextActive}>{tr("Проверить время")}</Text>
               </TouchableOpacity>}
               <TouchableOpacity style={styles.textAction} onPress={() => {
                 setDraft(undefined);
                 void storeDraft().catch(() => {});
-              }}><Text style={styles.mutedText}>Удалить</Text></TouchableOpacity>
+              }}><Text style={styles.mutedText}>{tr("Удалить")}</Text></TouchableOpacity>
             </View>
           </View>
         )}
@@ -639,29 +640,29 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
           <View style={styles.errorBox}>
             <Text accessibilityRole="alert" style={styles.errorText}>{errorMsg}</Text>
             {!loading && step === 'branch' && <TouchableOpacity style={styles.textAction} onPress={loadBranches}>
-              <Text style={styles.chipTextActive}>Обновить список</Text>
+              <Text style={styles.chipTextActive}>{tr("Обновить список")}</Text>
             </TouchableOpacity>}
             {!loading && step === 'slot' && selectedStaff && <TouchableOpacity style={styles.textAction} onPress={() => loadSlotsFor(selectedStaff, selectedDate)}>
-              <Text style={styles.chipTextActive}>Обновить расписание</Text>
+              <Text style={styles.chipTextActive}>{tr("Обновить расписание")}</Text>
             </TouchableOpacity>}
           </View>
         )}
 
         {draftSaved && selectedSlot && step !== 'result' && !uncertain && (
-          <Text style={styles.draftNote}>Черновик сохранён на 24 часа · время проверим перед записью</Text>
+          <Text style={styles.draftNote}>{tr("Черновик сохранён на 24 часа · время проверим перед записью")}</Text>
         )}
         {loading ? (
           <View style={styles.centerBox}>
             <ActivityIndicator size="large" color={colors.accent} />
-            <Text style={styles.mutedText}>Загрузка данных...</Text>
+            <Text style={styles.mutedText}>{tr("Загрузка данных...")}</Text>
           </View>
         ) : (
           <>
             {step === 'branch' && (
               <View>
                 <View style={styles.headingBlock}>
-                  <Text style={styles.stepTitle}>Выберите филиал</Text>
-                  <Text style={styles.stepDescription}>Укажите удобное отделение для визита</Text>
+                  <Text style={styles.stepTitle}>{tr("Выберите филиал")}</Text>
+                  <Text style={styles.stepDescription}>{tr("Укажите удобное отделение для визита")}</Text>
                 </View>
                 {branches.map((b) => {
                   const active = selectedBranch?.id === b.id;
@@ -673,7 +674,7 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
                       activeOpacity={0.75}
                     >
                       <View style={[styles.cardIcon, active && styles.cardIconActive]}>
-                        <Building2 size={22} color={active ? colors.surface : colors.accent} />
+                        <Building2 size={22} color={active ? colors.onAccent : colors.accent} />
                       </View>
                       <View style={styles.cardBody}>
                         <Text style={styles.cardTitle}>{b.name}</Text>
@@ -696,17 +697,17 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
             {step === 'service' && (
               <View>
                 <View style={styles.headingBlock}>
-                  <Text style={styles.stepTitle}>Выберите услугу</Text>
+                  <Text style={styles.stepTitle}>{tr("Выберите услугу")}</Text>
                   <Text style={styles.stepDescription}>{selectedBranch?.name}</Text>
                 </View>
                 {knownPatient && selectedBranch && process.env.EXPO_PUBLIC_TEST_DOCTOR_ID && (
                   <TouchableOpacity style={styles.textAction} accessibilityRole="button"
                     onPress={() => handleSelectBranch(selectedBranch, preferredDoctor ? undefined : process.env.EXPO_PUBLIC_TEST_DOCTOR_ID)}>
-                    <Text style={styles.chipTextActive}>{preferredDoctor ? 'Показать всех врачей' : 'Услуги тестового врача'}</Text>
+                    <Text style={styles.chipTextActive}>{preferredDoctor ? tr('Показать всех врачей') : tr('Услуги врача для проверки')}</Text>
                   </TouchableOpacity>
                 )}
                 {services.length === 0 ? (
-                  <Text style={styles.mutedText}>{preferredDoctor ? 'У врача нет доступных услуг в этом филиале.' : 'Для этого филиала нет доступных услуг.'}</Text>
+                  <Text style={styles.mutedText}>{preferredDoctor ? tr('У врача нет доступных услуг в этом филиале.') : tr('Для этого филиала нет доступных услуг.')}</Text>
                 ) : (
                   services.map((s) => {
                     const active = selectedService?.id === s.id;
@@ -718,13 +719,13 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
                         activeOpacity={0.75}
                       >
                         <View style={[styles.cardIcon, active && styles.cardIconActive]}>
-                          <Stethoscope size={22} color={active ? colors.surface : colors.accent} />
+                          <Stethoscope size={22} color={active ? colors.onAccent : colors.accent} />
                         </View>
                         <View style={styles.cardBody}>
                           <Text style={styles.cardTitle}>{s.title}</Text>
                           <View style={styles.cardMetaRow}>
                             <Clock3 size={14} color={colors.muted} />
-                            <Text style={styles.cardSubtitle}>{s.durationMin} мин</Text>
+                            <Text style={styles.cardSubtitle}>{s.durationMin} {tr("мин")}</Text>
                             <Text style={styles.metaDivider}>•</Text>
                             <CreditCard size={14} color={colors.muted} />
                             <Text style={styles.cardSubtitle}>{s.priceKzt} ₸</Text>
@@ -741,11 +742,11 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
             {step === 'staff' && (
               <View>
                 <View style={styles.headingBlock}>
-                  <Text style={styles.stepTitle}>Выберите специалиста</Text>
+                  <Text style={styles.stepTitle}>{tr("Выберите специалиста")}</Text>
                   <Text style={styles.stepDescription}>{selectedService?.title} · {selectedService?.priceKzt.toLocaleString('ru-KZ')} ₸</Text>
                 </View>
                 {staffList.length === 0 ? (
-                  <Text style={styles.mutedText}>Нет специалистов по выбранной услуге.</Text>
+                  <Text style={styles.mutedText}>{tr("Нет специалистов по выбранной услуге.")}</Text>
                 ) : (
                   staffList.map((st) => {
                     const active = (selectedStaff?.id ?? preferredDoctor) === st.id;
@@ -761,7 +762,7 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
                         </View>
                         <View style={styles.cardBody}>
                           <Text style={styles.cardTitle}>{st.fullName}</Text>
-                          <Text style={styles.cardSubtitle}>{st.roleTitle}{knownPatient && st.id === process.env.EXPO_PUBLIC_TEST_DOCTOR_ID ? ' · Тестовый кабинет врача' : preferredDoctor === st.id ? ' · Выбранный врач' : ''}</Text>
+                          <Text style={styles.cardSubtitle}>{st.roleTitle}{knownPatient && st.id === process.env.EXPO_PUBLIC_TEST_DOCTOR_ID ? tr(' · Для проверки записи') : preferredDoctor === st.id ? tr(' · Выбранный врач') : ''}</Text>
                         </View>
                         <ChevronRight size={20} color={active ? colors.accent : colors.muted} />
                       </TouchableOpacity>
@@ -774,12 +775,12 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
             {step === 'slot' && (
               <View>
                 <View style={styles.headingBlock}>
-                  <Text style={styles.stepTitle}>Выберите дату и время</Text>
+                  <Text style={styles.stepTitle}>{tr("Выберите дату и время")}</Text>
                   <Text style={styles.stepDescription}>{selectedStaff?.fullName} · {selectedBranch?.name}</Text>
                   <Text style={styles.stepDescription}>{selectedService?.title} · {selectedService?.priceKzt.toLocaleString('ru-KZ')} ₸</Text>
                 </View>
 
-                <Text style={styles.sectionLabel}>Дата приема</Text>
+                <Text style={styles.sectionLabel}>{tr("Дата приема")}</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap: 8}}>
                   {dateOptions.map((d) => {
                     const isSel = selectedDate === d.value;
@@ -802,15 +803,15 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
                   })}
                 </ScrollView>
 
-                <Text style={styles.sectionLabel}>Свободное время</Text>
+                <Text style={styles.sectionLabel}>{tr("Свободное время")}</Text>
                 {slots.length === 0 ? (
                   <View style={styles.emptyState}>
                     <CalendarDays size={28} color={colors.muted} />
-                    <Text style={styles.emptyTitle}>Нет свободных окон</Text>
-                    <Text style={styles.emptyText}>Выберите другую дату или другого врача</Text>
+                    <Text style={styles.emptyTitle}>{tr("Нет свободных окон")}</Text>
+                    <Text style={styles.emptyText}>{tr("Выберите другую дату или другого врача")}</Text>
                     {knownPatient && availableDates.filter(day => day > selectedDate).slice(0,1).map(day =>
                       <TouchableOpacity key={day} style={styles.textAction} onPress={() => handleChangeDate(day)}>
-                        <Text style={styles.chipTextActive}>Проверить {day.split('-').reverse().join('.')}</Text>
+                        <Text style={styles.chipTextActive}>{tr("Проверить")} {day.split('-').reverse().join('.')}</Text>
                       </TouchableOpacity>)}
 
                   </View>
@@ -844,58 +845,58 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
             {step === 'patient' && isDemo() && (
               <View style={styles.summaryCard}>
                 <Text style={styles.stepTitle}>Иван Иванов</Text>
-                <Text style={styles.stepDescription}>Тестовая карточка · 15.05.1990</Text>
-                <Text style={styles.stepDescription}>Демо работает на этом устройстве. Для первой записи мы подставили пример карточки. Вводить ИИН и телефон не нужно.</Text>
+                <Text style={styles.stepDescription}>{tr("Тестовая карточка · 15.05.1990")}</Text>
+                <Text style={styles.stepDescription}>{tr("Демо работает на этом устройстве. Для первой записи мы подставили пример карточки. Вводить ИИН и телефон не нужно.")}</Text>
               </View>
             )}
             {step === 'patient' && !isDemo() && (
               <View>
                 <View style={styles.headingBlock}>
-                  <Text style={styles.stepTitle}>Данные пациента</Text>
+                  <Text style={styles.stepTitle}>{tr("Данные пациента")}</Text>
                   <Text style={styles.stepDescription}>
-                    {selectedSlot?.date.split('-').reverse().join('.')} в {selectedSlot?.time} · {selectedBranch?.name}
+                    {selectedSlot?.date.split('-').reverse().join('.')} {tr("в")} {selectedSlot?.time} · {selectedBranch?.name}
                   </Text>
                 </View>
 
                 <View style={styles.formCard}>
-                  <Text style={styles.label}>ИИН</Text>
+                  <Text style={styles.label}>{tr("ИИН")}</Text>
                   <TextInput
                     style={styles.input}
                     keyboardType="number-pad"
                     maxLength={12}
-                    placeholder="12 цифр"
+                    placeholder={tr("12 цифр")}
                     placeholderTextColor={colors.muted}
                     value={iin}
                     onChangeText={setIin}
                   />
 
-                  <Text style={styles.label}>Дата рождения</Text>
+                  <Text style={styles.label}>{tr("Дата рождения")}</Text>
                   <TextInput
-                    accessibilityLabel="Дата рождения"
+                    accessibilityLabel={tr("Дата рождения")}
                     style={styles.input}
                     keyboardType="numbers-and-punctuation"
                     maxLength={10}
-                    placeholder="ДД.ММ.ГГГГ"
+                    placeholder={tr("ДД.ММ.ГГГГ")}
                     placeholderTextColor={colors.muted}
                     value={birthDate}
                     onChangeText={setBirthDate}
                   />
 
-                  <Text style={styles.label}>Имя и фамилия</Text>
+                  <Text style={styles.label}>{tr("Имя и фамилия")}</Text>
                   <TextInput
                     style={styles.input}
                     autoCapitalize="words"
-                    placeholder="ФИО пациента"
+                    placeholder={tr("ФИО пациента")}
                     placeholderTextColor={colors.muted}
                     value={fullName}
                     onChangeText={setFullName}
                   />
 
-                  <Text style={styles.label}>Пол</Text>
+                  <Text style={styles.label}>{tr("Пол")}</Text>
                   <View style={styles.rowWrap}>
                     {[
-                      { value: '1' as const, label: 'Мужской' },
-                      { value: '0' as const, label: 'Женский' },
+                      { value: '1' as const, label: tr('Мужской') },
+                      { value: '0' as const, label: tr('Женский') },
                     ].map((option) => (
                       <TouchableOpacity
                         key={option.value}
@@ -912,9 +913,9 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
                     ))}
                   </View>
 
-                  <Text style={styles.label}>Номер телефона</Text>
+                  <Text style={styles.label}>{tr("Номер телефона")}</Text>
                   <TextInput
-                    accessibilityLabel="Телефон WhatsApp"
+                    accessibilityLabel={tr("Телефон WhatsApp")}
                     style={styles.input}
                     keyboardType="phone-pad"
                     placeholder="+7 700 000 00 00"
@@ -923,12 +924,12 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
                     onChangeText={setPhone}
                   />
 
-                  <Text style={styles.label}>Страна номера</Text>
+                  <Text style={styles.label}>{tr("Страна номера")}</Text>
                   <Text style={styles.cardSubtitle}>
-                    {countries.find((country) => country.id === countryId)?.name || 'Загрузка справочника...'}
+                    {countries.find((country) => country.id === countryId)?.name || tr('Загрузка справочника...')}
                   </Text>
 
-                  <Text style={styles.label}>Источник пациента</Text>
+                  <Text style={styles.label}>{tr("Источник пациента")}</Text>
                   <View style={styles.rowWrap}>
                     {patientSources.map((source) => (
                       <TouchableOpacity
@@ -949,9 +950,9 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
                 <View style={styles.securityNote}>
                   <ShieldCheck size={18} color={colors.accent} />
                   <Text style={styles.securityText}>
-                    Подставлять данные при следующей записи до выхода из аккаунта
+                    {tr("Подставлять данные при следующей записи до выхода из аккаунта")}
                   </Text>
-                  <Switch accessibilityLabel="Подставлять данные до выхода" value={remember} onValueChange={value => {
+                  <Switch accessibilityLabel={tr("Подставлять данные до выхода")} value={remember} onValueChange={value => {
                     setRemember(value);
                     if (!value) rememberPatient();
                   }}/>
@@ -962,28 +963,28 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
             {step === 'confirm' && (
               <View>
                 <View style={styles.headingBlock}>
-                  <Text style={styles.stepTitle}>Проверьте запись</Text>
-                  <Text style={styles.stepDescription}>{isDemo() ? 'Тестовая запись. В клинику ничего не отправится.' : knownPatient ? 'После подтверждения запись появится в тестовой МИС MyDoc. Время Алматы.' : 'Убедитесь, что данные указаны верно'}</Text>
+                  <Text style={styles.stepTitle}>{tr("Проверьте запись")}</Text>
+                  <Text style={styles.stepDescription}>{isDemo() ? tr('Тестовая запись. В клинику ничего не отправится.') : knownPatient ? tr('После подтверждения запись появится в тестовой МИС MyDoc. Время Алматы.') : tr('Убедитесь, что данные указаны верно')}</Text>
                 </View>
                 <View style={styles.summaryCard}>
                   <View style={styles.summaryItem}>
                     <Building2 size={18} color={colors.accent} />
                     <View style={styles.summaryBody}>
-                      <Text style={styles.summaryLabel}>Филиал</Text>
+                      <Text style={styles.summaryLabel}>{tr("Филиал")}</Text>
                       <Text style={styles.summaryValue}>{selectedBranch?.name}</Text>
                     </View>
                   </View>
                   <View style={styles.summaryItem}>
                     <Stethoscope size={18} color={colors.accent} />
                     <View style={styles.summaryBody}>
-                      <Text style={styles.summaryLabel}>Услуга</Text>
+                      <Text style={styles.summaryLabel}>{tr("Услуга")}</Text>
                       <Text style={styles.summaryValue}>{selectedService?.title} · {selectedService?.priceKzt.toLocaleString('ru-KZ')} ₸</Text>
                     </View>
                   </View>
                   <View style={styles.summaryItem}>
                     <UserRound size={18} color={colors.accent} />
                     <View style={styles.summaryBody}>
-                      <Text style={styles.summaryLabel}>Специалист</Text>
+                      <Text style={styles.summaryLabel}>{tr("Специалист")}</Text>
                       <Text style={styles.summaryValue}>{selectedStaff?.fullName}</Text>
                     </View>
                   </View>
@@ -991,7 +992,7 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
                   <View style={styles.summaryItem}>
                     <CalendarDays size={18} color={colors.accent} />
                     <View style={styles.summaryBody}>
-                      <Text style={styles.summaryLabel}>Дата и время</Text>
+                      <Text style={styles.summaryLabel}>{tr("Дата и время")}</Text>
                       <Text style={styles.summaryStrong}>
                         {selectedSlot?.date.split('-').reverse().join('.')} · {selectedSlot?.time}
                       </Text>
@@ -1000,12 +1001,12 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
                   <View style={styles.summaryItem}>
                     <ShieldCheck size={18} color={colors.accent} />
                     <View style={styles.summaryBody}>
-                      <Text style={styles.summaryLabel}>Пациент</Text>
-                      <Text style={styles.summaryValue}>{fullName}{quick && isDemo() ? ' · из демо-карточки' : ''}</Text>
+                      <Text style={styles.summaryLabel}>{tr("Пациент")}</Text>
+                      <Text style={styles.summaryValue}>{fullName}{quick && isDemo() ? tr(' · из демо-карточки') : ''}</Text>
                     </View>
                   </View>
                   {knownPatient && <View>
-                    <Text style={styles.summaryLabel}>Как узнали о клинике?</Text>
+                    <Text style={styles.summaryLabel}>{tr("Как узнали о клинике?")}</Text>
                     <View style={styles.rowWrap}>{patientSources.map(source => <TouchableOpacity key={source.id}
                       accessibilityRole="button" accessibilityState={{ selected: source.id === sourceId }}
                       style={[styles.chip, source.id === sourceId && styles.chipActive]}
@@ -1018,7 +1019,7 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
                     setErrorMsg(null);
                     setStep('patient');
                   }}>
-                    <Text style={styles.chipTextActive}>Изменить данные пациента</Text>
+                    <Text style={styles.chipTextActive}>{tr("Изменить данные пациента")}</Text>
                   </TouchableOpacity>}
                 </View>
               </View>
@@ -1036,30 +1037,30 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
                     {appointment.status === 'CANCELLED' ? (
                       <ArrowLeft size={30} color={colors.danger} />
                     ) : (
-                      <Check size={34} color={colors.surface} strokeWidth={3} />
+                      <Check size={34} color={colors.onAccent} strokeWidth={3} />
                     )}
                   </View>
                   <Text style={styles.resultTitle}>
                     {appointment.status === 'CANCELLED'
-                      ? 'Запись отменена'
-                      : 'Запись подтверждена'}
+                      ? tr('Запись отменена')
+                      : tr('Запись подтверждена')}
                   </Text>
                   <Text style={styles.resultSubtitle}>
-                    Номер записи: {appointment.id}
+                    {tr("Номер записи:")} {appointment.id}
                   </Text>
                 </View>
                 <View style={styles.summaryCard}>
                   <View style={styles.summaryItem}>
                     <Building2 size={18} color={colors.accent} />
                     <View style={styles.summaryBody}>
-                      <Text style={styles.summaryLabel}>Филиал</Text>
+                      <Text style={styles.summaryLabel}>{tr("Филиал")}</Text>
                       <Text style={styles.summaryValue}>{appointment.branchName}</Text>
                     </View>
                   </View>
                   <View style={styles.summaryItem}>
                     <Stethoscope size={18} color={colors.accent} />
                     <View style={styles.summaryBody}>
-                      <Text style={styles.summaryLabel}>Услуга</Text>
+                      <Text style={styles.summaryLabel}>{tr("Услуга")}</Text>
                       <Text style={styles.summaryValue}>{appointment.serviceTitle}</Text>
                     </View>
                   </View>
@@ -1067,7 +1068,7 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
                     <View style={styles.summaryItem}>
                       <CalendarDays size={18} color={colors.accent} />
                       <View style={styles.summaryBody}>
-                        <Text style={styles.summaryLabel}>Дата и время</Text>
+                        <Text style={styles.summaryLabel}>{tr("Дата и время")}</Text>
                         <Text style={styles.summaryStrong}>
                           {appointment.date} · {appointment.time}
                         </Text>
@@ -1077,7 +1078,7 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
                 </View>
 
                 <TouchableOpacity onPress={handleReset} disabled={isSubmitting} style={styles.chip}>
-                  <Text style={styles.chipText}>Новая запись</Text>
+                  <Text style={styles.chipText}>{tr("Новая запись")}</Text>
                 </TouchableOpacity>
                 {appointment.status !== 'CANCELLED' && (
                   <TouchableOpacity
@@ -1085,7 +1086,7 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
                     disabled={isSubmitting}
                     onPress={handleCancelAppointment}
                   >
-                    <Text style={styles.dangerText}>Отменить запись</Text>
+                    <Text style={styles.dangerText}>{tr("Отменить запись")}</Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -1107,7 +1108,7 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
               disabled={!selectedSlot || loading}
               onPress={handleOpenPatientForm}
             >
-              <Text style={styles.primaryBtnText}>{quick ? 'Проверить запись' : 'Продолжить'}</Text>
+              <Text style={styles.primaryBtnText}>{quick ? tr('Проверить запись') : tr('Продолжить')}</Text>
             </TouchableOpacity>
           )}
 
@@ -1118,7 +1119,7 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
                 if (isDemo() || validatePatientForm()) setStep('confirm');
               }}
             >
-              <Text style={styles.primaryBtnText}>К подтверждению</Text>
+              <Text style={styles.primaryBtnText}>{tr("К подтверждению")}</Text>
             </TouchableOpacity>
           )}
 
@@ -1129,14 +1130,14 @@ export default function BookingScreen({ onBack, initialBranch, initialStaff, ini
               onPress={uncertain ? onBack : handleConfirmBooking}
             >
               <Text style={styles.primaryBtnText}>
-                {uncertain ? 'К моим записям' : isSubmitting ? 'Проверяем и записываем…' : knownPatient ? 'Записать в тестовую МИС' : 'Подтвердить запись'}
+                {uncertain ? tr('К моим записям') : isSubmitting ? tr('Проверяем и записываем…') : knownPatient ? tr('Записать в тестовую МИС') : tr('Подтвердить запись')}
               </Text>
             </TouchableOpacity>
           )}
 
           {step === 'result' && (
             <TouchableOpacity style={styles.primaryBtn} disabled={isSubmitting} onPress={onBack}>
-              <Text style={styles.primaryBtnText}>К моим записям</Text>
+              <Text style={styles.primaryBtnText}>{tr("К моим записям")}</Text>
             </TouchableOpacity>
           )}
         </View>

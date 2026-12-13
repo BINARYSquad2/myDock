@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
-import { colors } from '../../theme';
+import { colors, themed } from '../../theme';
 
-export default StyleSheet.create({
+export default themed(() => StyleSheet.create({
   content: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 32 },
   title: { color: colors.text, fontSize: 28, lineHeight: 34, fontWeight: '800' },
   subtitle: { color: colors.muted, fontSize: 14, marginTop: 5, marginBottom: 20 },
@@ -42,4 +42,4 @@ export default StyleSheet.create({
   documentText: { flex: 1, paddingHorizontal: 12 },
   documentTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
   documentSubtitle: { color: colors.muted, fontSize: 12, marginTop: 4 },
-});
+}));

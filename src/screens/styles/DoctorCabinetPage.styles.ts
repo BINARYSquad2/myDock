@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
-import { colors } from '../../theme';
+import { colors, themed } from '../../theme';
 
-export default StyleSheet.create({
+export default themed(() => StyleSheet.create({
   content: {
     flex: 1,
     alignItems: 'center',
@@ -29,4 +29,4 @@ export default StyleSheet.create({
     lineHeight: 20,
     textAlign: 'center',
   },
-});
+}));

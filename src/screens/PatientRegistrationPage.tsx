@@ -1,4 +1,5 @@
-import { StatusBar } from 'expo-status-bar';
+import { tr } from '../i18n';
+import { colors } from '../theme';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -74,7 +75,7 @@ function RegistrationPicker({
         <Text style={selectedName ? styles.pickerValue : styles.pickerPlaceholder}>
           {selectedName || placeholder}
         </Text>
-        <ChevronDown size={18} color="#77869A" />
+        <ChevronDown size={18} color={colors.muted} />
       </Pressable>
     </>
   );
@@ -101,7 +102,7 @@ function OptionsModal({
       <View style={styles.modalBackdrop}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Закрыть список"
+          accessibilityLabel={tr("Закрыть список")}
           onPress={onClose}
           style={styles.modalDismiss}
         />
@@ -169,7 +170,7 @@ export default function PatientRegistrationPage({
           loadedOptions.countries.length === 0 ||
           loadedOptions.sources.length === 0
         ) {
-          setOptionsError('Справочники для регистрации пока недоступны.');
+          setOptionsError(tr('Справочники для регистрации пока недоступны.'));
           return;
         }
         if (loadedOptions.branches.length === 1) {
@@ -185,7 +186,7 @@ export default function PatientRegistrationPage({
       .catch((error: unknown) => {
         if (!active) return;
         setOptionsError(
-          error instanceof Error ? error.message : 'Не удалось загрузить справочники.'
+          error instanceof Error ? error.message : tr('Не удалось загрузить справочники.')
         );
       })
       .finally(() => {
@@ -218,19 +219,19 @@ export default function PatientRegistrationPage({
     const digitsOnlyPhone = phone.replace(/\D/g, '');
     const countryPrefix = selectedCountry?.prefix.replace(/\D/g, '') ?? '';
     if (!branchId || !countryId || !sourceId) {
-      setErrorMessage('Выберите филиал, страну и источник пациента.');
+      setErrorMessage(tr('Выберите филиал, страну и источник пациента.'));
       return false;
     }
     if (fullName.trim().length < 2) {
-      setErrorMessage('Укажите ФИО пациента.');
+      setErrorMessage(tr('Укажите ФИО пациента.'));
       return false;
     }
     if (!isValidDateOfBirth(dateOfBirth.trim())) {
-      setErrorMessage('Укажите дату рождения в формате ДД.ММ.ГГГГ.');
+      setErrorMessage(tr('Укажите дату рождения в формате ДД.ММ.ГГГГ.'));
       return false;
     }
     if (!sex) {
-      setErrorMessage('Выберите пол пациента.');
+      setErrorMessage(tr('Выберите пол пациента.'));
       return false;
     }
     if (!countryPrefix || !digitsOnlyPhone.startsWith(countryPrefix)) {
@@ -240,11 +241,11 @@ export default function PatientRegistrationPage({
       return false;
     }
     if (isResident && iin.replace(/\D/g, '').length !== 12) {
-      setErrorMessage('ИИН резидента должен содержать 12 цифр.');
+      setErrorMessage(tr('ИИН резидента должен содержать 12 цифр.'));
       return false;
     }
     if (!isResident && !passport.trim()) {
-      setErrorMessage('Укажите номер паспорта.');
+      setErrorMessage(tr('Укажите номер паспорта.'));
       return false;
     }
     setErrorMessage('');
@@ -295,7 +296,7 @@ export default function PatientRegistrationPage({
       setErrorMessage(
         error instanceof Error
           ? error.message
-          : 'Не удалось оформить карточку пациента.'
+          : tr('Не удалось оформить карточку пациента.')
       );
     } finally {
       setIsSubmitting(false);
@@ -304,14 +305,13 @@ export default function PatientRegistrationPage({
 
   const pickerOptions = getPickerOptions();
   const pickerTitle = activePicker === 'branch'
-    ? 'Выберите филиал'
+    ? tr('Выберите филиал')
     : activePicker === 'country'
-      ? 'Выберите страну'
-      : 'Выберите источник пациента';
+      ? tr('Выберите страну')
+      : tr('Выберите источник пациента');
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar style="dark" />
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardDismissMode="on-drag"
@@ -322,26 +322,26 @@ export default function PatientRegistrationPage({
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Назад"
+          accessibilityLabel={tr("Назад")}
           onPress={onBack}
           style={styles.backButton}
         >
-          <ArrowLeft size={22} color="#25334A" />
+          <ArrowLeft size={22} color={colors.text} />
         </Pressable>
 
         {patientId !== null ? (
           <View style={styles.successCard}>
             <Text style={styles.title}>
-              {patientWasFound ? 'Карточка найдена' : 'Карточка оформлена'}
+              {patientWasFound ? tr('Карточка найдена') : tr('Карточка оформлена')}
             </Text>
             <Text style={styles.subtitle}>
               {patientWasFound
-                ? 'В MY-DOC уже есть карточка с таким ИИН.'
+                ? tr('В MY-DOC уже есть карточка с таким ИИН.')
                 : isResident
-                  ? 'MY-DOC создал карточку пациента или вернул существующую по ИИН.'
-                  : 'MY-DOC создал карточку пациента.'}
+                  ? tr('MY-DOC создал карточку пациента или вернул существующую по ИИН.')
+                  : tr('MY-DOC создал карточку пациента.')}
             </Text>
-            <Text style={styles.successId}>ID пациента: {patientId}</Text>
+            <Text style={styles.successId}>{tr("ID пациента:")} {patientId}</Text>
             <Text style={styles.notice}>
               Это не создаёт пароль или аккаунт для входа. Авторизация через
               предоставленный MY-DOC API не поддерживается.
@@ -354,20 +354,20 @@ export default function PatientRegistrationPage({
                 pressed && styles.pressed,
               ]}
             >
-              <Text style={styles.submitButtonText}>Готово</Text>
+              <Text style={styles.submitButtonText}>{tr("Готово")}</Text>
             </Pressable>
           </View>
         ) : (
           <>
-            <Text style={styles.title}>Регистрация пациента</Text>
+            <Text style={styles.title}>{tr("Регистрация пациента")}</Text>
             <Text style={styles.subtitle}>
-              Заполните данные для создания карточки пациента в MY-DOC.
+              {tr("Заполните данные для создания карточки пациента в MY-DOC.")}
             </Text>
 
             {isLoadingOptions ? (
               <View style={styles.loading}>
-                <ActivityIndicator color="#3978DB" />
-                <Text style={styles.loadingText}>Загружаем справочники...</Text>
+                <ActivityIndicator color={colors.accent} />
+                <Text style={styles.loadingText}>{tr("Загружаем справочники...")}</Text>
               </View>
             ) : optionsError ? (
               <View style={styles.errorCard}>
@@ -382,60 +382,60 @@ export default function PatientRegistrationPage({
                   }}
                   style={styles.retryButton}
                 >
-                  <Text style={styles.retryButtonText}>Загрузить снова</Text>
+                  <Text style={styles.retryButtonText}>{tr("Загрузить снова")}</Text>
                 </Pressable>
               </View>
             ) : (
               <>
                 <RegistrationPicker
-                  title="Филиал"
-                  placeholder="Выберите филиал"
+                  title={tr("Филиал")}
+                  placeholder={tr("Выберите филиал")}
                   options={options?.branches ?? []}
                   selectedId={branchId}
                   onPress={() => setActivePicker('branch')}
                 />
                 <RegistrationPicker
-                  title="Страна"
-                  placeholder="Выберите страну"
+                  title={tr("Страна")}
+                  placeholder={tr("Выберите страну")}
                   options={options?.countries ?? []}
                   selectedId={countryId}
                   onPress={() => setActivePicker('country')}
                 />
                 <RegistrationPicker
-                  title="Источник пациента"
-                  placeholder="Выберите источник"
+                  title={tr("Источник пациента")}
+                  placeholder={tr("Выберите источник")}
                   options={options?.sources ?? []}
                   selectedId={sourceId}
                   onPress={() => setActivePicker('source')}
                 />
 
-                <Text style={styles.label}>ФИО</Text>
+                <Text style={styles.label}>{tr("ФИО")}</Text>
                 <TextInput
                   autoCapitalize="words"
                   maxLength={200}
                   onChangeText={setFullName}
-                  placeholder="Имя и фамилия"
-                  placeholderTextColor="#9AA6B5"
+                  placeholder={tr("Имя и фамилия")}
+                  placeholderTextColor={colors.muted}
                   style={styles.textInput}
                   value={fullName}
                 />
 
-                <Text style={styles.label}>Дата рождения</Text>
+                <Text style={styles.label}>{tr("Дата рождения")}</Text>
                 <TextInput
                   keyboardType="default"
                   maxLength={10}
                   onChangeText={setDateOfBirth}
-                  placeholder="ДД.ММ.ГГГГ"
-                  placeholderTextColor="#9AA6B5"
+                  placeholder={tr("ДД.ММ.ГГГГ")}
+                  placeholderTextColor={colors.muted}
                   style={styles.textInput}
                   value={dateOfBirth}
                 />
 
-                <Text style={styles.label}>Пол</Text>
+                <Text style={styles.label}>{tr("Пол")}</Text>
                 <View style={styles.segmentedControl}>
                   {([
-                    { label: 'Женский', value: '0' },
-                    { label: 'Мужской', value: '1' },
+                    { label: tr('Женский'), value: '0' },
+                    { label: tr('Мужской'), value: '1' },
                   ] as const).map((option) => (
                     <Pressable
                       accessibilityRole="button"
@@ -459,7 +459,7 @@ export default function PatientRegistrationPage({
                   ))}
                 </View>
 
-                <Text style={styles.label}>Телефон</Text>
+                <Text style={styles.label}>{tr("Телефон")}</Text>
                 <TextInput
                   autoComplete="tel"
                   keyboardType="phone-pad"
@@ -467,19 +467,19 @@ export default function PatientRegistrationPage({
                   placeholder={
                     selectedCountry?.prefix
                       ? `${selectedCountry.prefix}...`
-                      : 'Введите номер с кодом страны'
+                      : tr('Введите номер с кодом страны')
                   }
-                  placeholderTextColor="#9AA6B5"
+                  placeholderTextColor={colors.muted}
                   style={styles.textInput}
                   textContentType="telephoneNumber"
                   value={phone}
                 />
                 <Text style={styles.fieldHint}>
-                  Укажите цифры, включая код страны.
+                  {tr("Укажите цифры, включая код страны.")}
                   {selectedCountry?.mask ? ` Формат: ${selectedCountry.mask}` : ''}
                 </Text>
 
-                <Text style={styles.label}>Резидентство</Text>
+                <Text style={styles.label}>{tr("Резидентство")}</Text>
                 <View style={styles.segmentedControl}>
                   <Pressable
                     accessibilityRole="button"
@@ -488,7 +488,7 @@ export default function PatientRegistrationPage({
                     style={[styles.segment, isResident && styles.segmentActive]}
                   >
                     <Text style={[styles.segmentText, isResident && styles.segmentTextActive]}>
-                      Резидент РК
+                      {tr("Резидент РК")}
                     </Text>
                   </Pressable>
                   <Pressable
@@ -498,52 +498,52 @@ export default function PatientRegistrationPage({
                     style={[styles.segment, !isResident && styles.segmentActive]}
                   >
                     <Text style={[styles.segmentText, !isResident && styles.segmentTextActive]}>
-                      Нерезидент
+                      {tr("Нерезидент")}
                     </Text>
                   </Pressable>
                 </View>
 
                 {isResident ? (
                   <>
-                    <Text style={styles.label}>ИИН</Text>
+                    <Text style={styles.label}>{tr("ИИН")}</Text>
                     <TextInput
                       keyboardType="number-pad"
                       maxLength={12}
                       onChangeText={(value) => setIin(value.replace(/\D/g, '').slice(0, 12))}
-                      placeholder="12 цифр"
-                      placeholderTextColor="#9AA6B5"
+                      placeholder={tr("12 цифр")}
+                      placeholderTextColor={colors.muted}
                       style={styles.textInput}
                       value={iin}
                     />
                   </>
                 ) : (
                   <>
-                    <Text style={styles.label}>Номер паспорта</Text>
+                    <Text style={styles.label}>{tr("Номер паспорта")}</Text>
                     <TextInput
                       autoCapitalize="characters"
                       onChangeText={setPassport}
-                      placeholder="Введите номер паспорта"
-                      placeholderTextColor="#9AA6B5"
+                      placeholder={tr("Введите номер паспорта")}
+                      placeholderTextColor={colors.muted}
                       style={styles.textInput}
                       value={passport}
                     />
                   </>
                 )}
 
-                <Text style={styles.label}>Адрес (необязательно)</Text>
+                <Text style={styles.label}>{tr("Адрес (необязательно)")}</Text>
                 <TextInput
                   onChangeText={setAddress}
-                  placeholder="Город, улица, дом"
-                  placeholderTextColor="#9AA6B5"
+                  placeholder={tr("Город, улица, дом")}
+                  placeholderTextColor={colors.muted}
                   style={styles.textInput}
                   value={address}
                 />
 
-                <Text style={styles.label}>Квартира (необязательно)</Text>
+                <Text style={styles.label}>{tr("Квартира (необязательно)")}</Text>
                 <TextInput
                   onChangeText={setFlat}
-                  placeholder="Номер квартиры"
-                  placeholderTextColor="#9AA6B5"
+                  placeholder={tr("Номер квартиры")}
+                  placeholderTextColor={colors.muted}
                   style={styles.textInput}
                   value={flat}
                 />
@@ -570,9 +570,9 @@ export default function PatientRegistrationPage({
                   ]}
                 >
                   {isSubmitting ? (
-                    <ActivityIndicator color="#FFFFFF" />
+                    <ActivityIndicator color={colors.onAccent} />
                   ) : (
-                    <Text style={styles.submitButtonText}>Создать карточку</Text>
+                    <Text style={styles.submitButtonText}>{tr("Создать карточку")}</Text>
                   )}
                 </Pressable>
               </>

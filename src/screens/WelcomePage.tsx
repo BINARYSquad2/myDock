@@ -1,5 +1,5 @@
+import { tr } from '../i18n';
 import { testStand } from '../services/apiBase';
-import { StatusBar } from 'expo-status-bar';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CalendarPlus, HeartPulse, ClipboardCheck, ArrowRight } from 'lucide-react-native';
@@ -19,21 +19,20 @@ export default function WelcomePage({
 }: WelcomePageProps) {
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar style="dark" />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.brandRow}>
           <View style={styles.brandIcon}>
-            <HeartPulse size={26} color={colors.surface} />
+            <HeartPulse size={26} color={colors.onAccent} />
           </View>
           <Text style={styles.brandName}>MyDoc</Text>
         </View>
 
         <View style={styles.hero}>
           <View style={styles.heroDecoration} />
-          <Text style={styles.eyebrow}>{testStand ? 'MyDoc · тестовый стенд' : 'Цифровая медицина'}</Text>
-          <Text style={styles.title}>От записи к врачу до плана лечения</Text>
+          <Text style={styles.eyebrow}>{tr('Цифровая медицина')}</Text>
+          <Text style={styles.title}>{tr("От записи к врачу до плана лечения")}</Text>
           <Text style={styles.subtitle}>
-            Выберите клинику, сохраните рекомендации врача и отмечайте выполненное.
+            {tr("Выберите клинику, сохраните рекомендации врача и отмечайте выполненное.")}
           </Text>
         </View>
 
@@ -41,13 +40,13 @@ export default function WelcomePage({
           <View style={styles.featureIcon}>
             <CalendarPlus size={20} color={colors.accent} />
           </View>
-          <Text style={styles.featureText}>Запись с сохранением черновика</Text>
+          <Text style={styles.featureText}>{tr("Запись с сохранением черновика")}</Text>
         </View>
         <View style={styles.featureRow}>
           <View style={styles.featureIcon}>
             <ClipboardCheck size={20} color={colors.secondary} />
           </View>
-          <Text style={styles.featureText}>План лечения и напоминания</Text>
+          <Text style={styles.featureText}>{tr("План лечения и напоминания")}</Text>
         </View>
 
         <View style={styles.actions}>
@@ -60,8 +59,8 @@ export default function WelcomePage({
               pressed && styles.pressed,
             ]}
           >
-            <Text style={styles.primaryButtonText}>{testStand ? 'Записаться на приём' : 'Записаться впервые'}</Text>
-            <ArrowRight color={colors.surface} size={20}/>
+            <Text style={styles.primaryButtonText}>{testStand ? tr('Записаться на приём') : tr('Записаться впервые')}</Text>
+            <ArrowRight color={colors.onAccent} size={20}/>
           </Pressable>
 
           <Pressable
@@ -73,7 +72,7 @@ export default function WelcomePage({
               pressed && styles.pressed,
             ]}
           >
-            <Text style={styles.secondaryButtonText}>Войти в аккаунт</Text>
+            <Text style={styles.secondaryButtonText}>{tr("Войти в аккаунт")}</Text>
           </Pressable>
         </View>
 
@@ -86,10 +85,10 @@ export default function WelcomePage({
             pressed && styles.pressed,
           ]}
         >
-          <Text style={styles.guestButtonText}>Демо-режим</Text>
+          <Text style={styles.guestButtonText}>{tr("Демо-режим")}</Text>
         </Pressable>
         <Text style={styles.guestNotice}>
-          Пациент или врач · без входа и отправки данных
+          {tr("Пациент или врач · без входа и отправки данных")}
         </Text>
       </ScrollView>
     </SafeAreaView>

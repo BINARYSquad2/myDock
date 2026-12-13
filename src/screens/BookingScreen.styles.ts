@@ -1,7 +1,7 @@
-import { colors } from '../theme';
+import { colors, themed } from '../theme';
 import { StyleSheet } from 'react-native';
 
-export const bookingStyles = StyleSheet.create({
+export const bookingStyles = themed(() => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   topBar: {
     minHeight: 68,
@@ -48,7 +48,7 @@ export const bookingStyles = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: colors.border,
   },
-  progressFill: { height: '100%', borderRadius: 2, backgroundColor: colors.accent },
+  progressFill: { height: '100%', borderRadius: 2, backgroundColor: colors.solid },
   content: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 28 },
   headingBlock: { marginBottom: 20 },
   stepEyebrow: {
@@ -89,7 +89,7 @@ export const bookingStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardIconActive: { backgroundColor: colors.accent },
+  cardIconActive: { backgroundColor: colors.solid },
   avatar: {
     width: 52,
     height: 52,
@@ -191,7 +191,7 @@ export const bookingStyles = StyleSheet.create({
     width: 68,
     height: 68,
     borderRadius: 34,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.solid,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
@@ -221,12 +221,12 @@ export const bookingStyles = StyleSheet.create({
     flex: 1,
     minHeight: 54,
     borderRadius: 16,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.solid,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 18,
   },
-  primaryBtnText: { fontSize: 16, fontWeight: '700', color: colors.surface },
+  primaryBtnText: { fontSize: 16, fontWeight: '700', color: colors.onAccent },
   secondaryDangerBtn: {
     marginTop: 14,
     minHeight: 52,
@@ -239,4 +239,4 @@ export const bookingStyles = StyleSheet.create({
   },
   dangerText: { fontSize: 15, fontWeight: '800', color: colors.danger },
   btnDisabled: { opacity: 0.45 },
-});
+}));

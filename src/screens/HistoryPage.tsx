@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import Exams from './Exams';
 import { testStand } from '../services/apiBase';
 import { useState } from 'react';
@@ -21,16 +22,16 @@ function LocalHistory() {
   if (section === 'documents' && visitId) documents.sort((a,b) => Number(b.id === visitId) - Number(a.id === visitId));
   return <ScrollView contentContainerStyle={styles.content}>
     <View style={styles.segment}>
-      {['План лечения', 'Протоколы'].map((text, i) => <Pressable key={text} accessibilityRole="tab"
+      {[tr('План лечения'), tr('Протоколы')].map((text, i) => <Pressable key={text} accessibilityRole="tab"
         accessibilityState={{ selected: plan === !i }} onPress={() => setPlan(!i)}
         style={[styles.segmentItem, plan === !i && styles.segmentItemActive]}>
         <Text style={plan === !i ? ui.link : ui.meta}>{text}</Text>
       </Pressable>)}
     </View>
     {filter}
-    {isDemo() && plan && <Text style={ui.meta}>Демо · время Алматы. Отмечайте выполненное галочкой. Колокольчик включает напоминание на указанное время или на 09:00 для пунктов без часа.</Text>}
+    {isDemo() && plan && <Text style={ui.meta}>{tr("Демо · время Алматы. Отмечайте выполненное галочкой. Колокольчик включает напоминание на указанное время или на 09:00 для пунктов без часа.")}</Text>}
     {documents.length ? documents.map(v => plan ? <CarePlanCard key={v.id} visit={v} refresh={refresh}/>
       : <Protocol key={v.id} visit={v} />)
-      : <Text style={styles.subtitle}>{isDemo() ? 'Нет доступных протоколов' : 'API протоколов не подключён. План доступен в демо.'}</Text>}
+      : <Text style={styles.subtitle}>{isDemo() ? tr('Нет доступных протоколов') : tr('API протоколов не подключён. План доступен в демо.')}</Text>}
   </ScrollView>;
 }

@@ -1,3 +1,4 @@
+import { serviceTitle } from './catalog';
 import type { ProfileVisit } from '../types/profile';
 import { isPastAlmatySlot } from '../utils/almatyTime';
 import { testStand } from './apiBase';
@@ -75,6 +76,6 @@ export async function loadVisits(onPartial?: (items: ProfileVisit[]) => void): P
   return visits.map(v => {
     const catalog = catalogs.find(c => c.id === v.branchId);
     return { ...v, doctor: catalog?.staff.find(s => s.id === v.staffId)?.fullName ?? v.doctor,
-      service: catalog?.services.find(s => s.id === v.serviceId)?.title ?? v.service };
+      service: serviceTitle(catalog?.services.find(s => s.id === v.serviceId)?.title ?? v.service) };
   });
 }

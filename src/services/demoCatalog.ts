@@ -5,9 +5,9 @@ import type { ProfileVisit } from '../types/profile';
 export const doctor = 'Алия Сериковна Иванова';
 export const clinics = [
   { id: '1', name: 'Тестовый центр №1', address: 'Алматы, ул. Абая, 10',
-    services: ['Первичная консультация', 'Повторная консультация'], doctors: [doctor] },
+    services: ['Первичная консультация', 'Повторная консультация', 'УЗИ почек'], doctors: [doctor] },
   { id: '2', name: 'Тестовый центр №2', address: 'Алматы, ул. Достык, 42',
-    services: ['Консультация терапевта', 'Медицинская справка'], doctors: [doctor] },
+    services: ['Консультация терапевта', 'Медицинская справка', 'Общий анализ крови'], doctors: [doctor] },
 ];
 
 export function servicesFor(branchId: string) {

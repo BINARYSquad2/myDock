@@ -1,10 +1,8 @@
-import Exams from './Exams';
-import { testStand } from '../services/apiBase';
+import { tr } from '../i18n';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Animated,
-  ActivityIndicator,
   LayoutChangeEvent,
   PanResponder,
   Pressable,
@@ -14,16 +12,10 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ArrowLeft,
-  Bell,
   Building2,
-  ChevronRight,
-  CalendarDays,
-  FileText,
   LogOut,
-  MessageSquareText,
   Settings,
   ShieldCheck,
   UserRound,
@@ -33,27 +25,10 @@ import {
   profileDataMode,
   profileService,
 } from '../services/profileService';
-import type {
-  ProfileDocument,
-  ProfileNotification,
-  ProfileUser,
-  ProfileVisit,
-} from '../types/profile';
-import { getBookingService } from '../services/bookingService';
-import {
-  getSavedAppointments,
-  updateSavedAppointment,
-} from '../services/appointmentStore';
-import type {
-  AppointmentRecordDto,
-  JournalLogDto,
-  JournalRecordDto,
-  WorktimeDto,
-} from '../types/booking';
-import RescheduleVisitScreen from './profile/RescheduleVisitScreen';
-import { getAlmatyDateIso } from '../utils/almatyTime';
+import type { ProfileUser } from '../types/profile';
+import { usePreferences, updatePreferences } from '../preferences';
 import type { Role } from './types';
-import { colors } from '../theme';
+import { colors, themed } from '../theme';
 
 type ProfileScreenProps = {
   role: Role;
@@ -62,99 +37,25 @@ type ProfileScreenProps = {
   onOpenBooking: (branchId?: string) => void;
 };
 
-type Section =
-  | 'personal'
-  | 'clinics'
-  | 'visits'
-  | 'documents'
-  | 'notifications'
-  | 'settings'
-  | 'privacy'
-  | 'schedule'
-  | 'reviews'
-  | 'reschedule';
-
+type Section = 'personal' | 'clinics' | 'privacy' | 'settings';
 type MenuItem = {
   id: Section;
   title: string;
   subtitle?: string;
   icon: typeof UserRound;
 };
-
-function formatSecondsOfDay(seconds: number): string {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
-}
-
-function formatUnixDate(timestamp: number): string {
-  const date = new Date((timestamp + 5 * 3600) * 1000);
-  const day = String(date.getUTCDate()).padStart(2, '0');
-  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
-  const year = date.getUTCFullYear();
-  return `${day}.${month}.${year}`;
-}
-
-function formatIsoDateToUnix(dateValue: string): number {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateValue);
-  if (!match) return 0;
-  return Math.floor(
-    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), -5) / 1000
-  );
-}
-
-function journalStatusText(status: number): string {
-  const statuses: Record<number, string> = {
-    1: 'Ожидает',
-    2: 'Пришёл',
-    3: 'Не пришёл',
-    4: 'Подтвердил',
-    5: 'Предоплата',
-  };
-  return statuses[status] ?? `Статус ${status}`;
-}
-
-function formatUnixDateTime(timestamp: number): string {
-  const date = new Date((timestamp + 5 * 3600) * 1000);
-  const day = String(date.getUTCDate()).padStart(2, '0');
-  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
-  const year = date.getUTCFullYear();
-  const hours = String(date.getUTCHours()).padStart(2, '0');
-  const minutes = String(date.getUTCMinutes()).padStart(2, '0');
-  return `${day}.${month}.${year} ${hours}:${minutes}`;
-}
-
-function journalOperationText(operationType: 14 | 15 | 16): string {
-  if (operationType === 14) return 'Создание';
-  if (operationType === 15) return 'Изменение';
-  return 'Удаление';
-}
-
 export default function ProfileScreen({
   role,
   demoMode = false,
   onLogout,
   onOpenBooking,
 }: ProfileScreenProps) {
+  'use no memo';
   const activeProfileService = demoMode ? demoProfileService : profileService;
   const isDemo = demoMode || profileDataMode === 'demo';
   const [profile, setProfile] = useState<ProfileUser | null>(null);
   const [profileError, setProfileError] = useState('');
   const [selectedSection, setSelectedSection] = useState<Section | null>(null);
-  const [rescheduleVisit, setRescheduleVisit] = useState<ProfileVisit | null>(null);
-  const [visits, setVisits] = useState<ProfileVisit[]>([]);
-  const [documents, setDocuments] = useState<ProfileDocument[]>([]);
-  const [notifications, setNotifications] = useState<ProfileNotification[]>([]);
-  const [language, setLanguage] = useState<'ru' | 'kk' | 'en'>('ru');
-  const [darkPreview, setDarkPreview] = useState(false);
-  const [pushEnabled, setPushEnabled] = useState(true);
-  const [appointmentPush, setAppointmentPush] = useState(true);
-  const [documentPush, setDocumentPush] = useState(true);
-  const [worktime, setWorktime] = useState<WorktimeDto[]>([]);
-  const [journal, setJournal] = useState<JournalRecordDto[]>([]);
-  const [journalLog, setJournalLog] = useState<JournalLogDto[]>([]);
-  const [doctorScheduleLoading, setDoctorScheduleLoading] = useState(false);
-  const [doctorScheduleError, setDoctorScheduleError] = useState('');
   const [wheelSize, setWheelSize] = useState(300);
   const [activeMenuIndex, setActiveMenuIndex] = useState(0);
   const [wheelRotation] = useState(() => new Animated.Value(0));
@@ -167,116 +68,25 @@ export default function ProfileScreen({
   const [wheelResponder, setWheelResponder] =
     useState<ReturnType<typeof PanResponder.create> | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    Promise.all([
-      activeProfileService.getProfile(role),
-      activeProfileService.getVisits(role),
-      activeProfileService.getDocuments(role),
-      activeProfileService.getNotifications(role),
-      getSavedAppointments(),
-    ]).then(([profileData, visitData, documentData, notificationData, savedVisits]) => {
-      if (!active) return;
-      setProfile(profileData);
-      setProfileError('');
-      const savedIds = new Set(savedVisits.map((visit) => visit.id));
-      setVisits(testStand && !isDemo ? visitData : [...savedVisits, ...visitData.filter((visit) => !savedIds.has(visit.id))]);
-      setDocuments(documentData);
-      setNotifications(notificationData);
-    }).catch((error: unknown) => {
-      if (!active) return;
-      setProfileError(
-        error instanceof Error ? error.message : 'Не удалось загрузить профиль.'
-      );
-    });
-    return () => {
-      active = false;
-    };
-  }, [activeProfileService, role, isDemo]);
+  const prefs = usePreferences();
+  const change = (patch: Partial<typeof prefs>) => {
+    void updatePreferences(patch).catch(() => Alert.alert(tr('Не удалось сохранить настройки')));
+  };
 
   useEffect(() => {
-    if (role !== 'doctor' || selectedSection !== 'schedule' || !profile) return;
-
     let active = true;
-    const branchId = profile.clinics[0]?.id;
-    const profileApiId =
-      profile.id.match(/\d+/)?.[0] ??
-      visits.find((visit) => visit.staffId)?.staffId ??
-      '';
-    const masterId = visits.find((visit) => visit.staffId)?.staffId ?? profileApiId;
-    const date = getAlmatyDateIso(0);
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-    if (!branchId || !masterId || !match) {
-      void Promise.resolve().then(() => {
-        if (active) setDoctorScheduleError('Не удалось определить филиал или врача.');
-      });
-      return;
-    }
-    const [, year, month, day] = match;
-    const dayTimestamp = Math.floor(
-      Date.UTC(Number(year), Number(month) - 1, Number(day), -5) / 1000
-    );
+    activeProfileService.getProfile(role).then(value => {
+      if (active) setProfile(value);
+    }).catch(() => { if (active) setProfileError(tr('Профиль недоступен')); });
+    return () => { active = false; };
+  }, [role, activeProfileService]);
 
-    void Promise.resolve().then(() => {
-      if (active) {
-        setDoctorScheduleLoading(true);
-        setDoctorScheduleError('');
-      }
-    });
-    void Promise.all([
-      getBookingService().getWorktime({
-        branchId,
-        userId: masterId,
-        day: dayTimestamp,
-      }),
-      getBookingService().getJournal({
-        branchId,
-        masterId,
-        day: date,
-      }),
-      getBookingService().getJournalLog({
-        branchId,
-        authorId: masterId,
-        operationDateFrom: dayTimestamp,
-      }),
-    ]).then(([schedule, appointments, audit]) => {
-      if (!active) return;
-      setWorktime(schedule);
-      setJournal(appointments);
-      setJournalLog(audit);
-    }).catch((error: unknown) => {
-      if (!active) return;
-      setDoctorScheduleError(
-        error instanceof Error ? error.message : 'Не удалось загрузить расписание.'
-      );
-    }).finally(() => {
-      if (active) setDoctorScheduleLoading(false);
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [profile, role, selectedSection, visits]);
-
-  const patientMenu: MenuItem[] = [
-    { id: 'personal', title: 'Личные данные', icon: UserRound },
-    { id: 'clinics', title: 'Мои клиники и филиалы', icon: Building2 },
-    { id: 'visits', title: 'История посещений', icon: CalendarDays },
-    { id: 'documents', title: 'Медицинские документы', icon: FileText },
-    { id: 'notifications', title: 'Уведомления', icon: Bell },
-    { id: 'settings', title: 'Настройки аккаунта', icon: Settings },
-    { id: 'privacy', title: 'Конфиденциальность', icon: ShieldCheck },
+  const menu: MenuItem[] = [
+    { id: 'personal', title: tr('Личные данные'), icon: UserRound },
+    { id: 'clinics', title: tr('Мои филиалы'), icon: Building2 },
+    { id: 'privacy', title: tr('Конфиденциальность'), icon: ShieldCheck },
+    { id: 'settings', title: tr('Настройки'), icon: Settings },
   ];
-
-  const doctorMenu: MenuItem[] = [
-    { id: 'personal', title: 'Личная информация', icon: UserRound },
-    { id: 'clinics', title: 'Мои филиалы', icon: Building2 },
-    ...(isDemo ? [{ id: 'reviews' as const, title: 'Отзывы', icon: MessageSquareText }] : []),
-    { id: 'notifications', title: 'Уведомления', icon: Bell },
-    { id: 'settings', title: 'Настройки', icon: Settings },
-  ];
-
-  const menu = role === 'doctor' ? doctorMenu : patientMenu;
   const angleStep = 360 / menu.length;
   const inverseWheelRotation = useMemo(
     () =>
@@ -362,201 +172,62 @@ export default function ProfileScreen({
 
   const handleLogout = () => {
     Alert.alert(
-      isDemo ? 'Выйти из демо-режима?' : 'Выйти из аккаунта?',
+      isDemo ? tr('Выйти из демо-режима?') : tr('Выйти из аккаунта?'),
       isDemo
-        ? 'Вы вернётесь на стартовый экран.'
-        : 'Записи текущей сессии исчезнут с устройства. В МИС они сохранятся.',
+        ? tr('Вы вернётесь на стартовый экран.')
+        : tr('Записи текущей сессии исчезнут с устройства. В МИС они сохранятся.'),
       [
-        { text: 'Отмена', style: 'cancel' },
-        { text: 'Выйти', style: 'destructive', onPress: onLogout },
+        { text: tr('Отмена'), style: 'cancel' },
+        { text: tr('Выйти'), style: 'destructive', onPress: onLogout },
       ]
     );
   };
 
-  const sectionTitle: Record<Section, string> = {
-    personal: role === 'doctor' ? 'Личная информация' : 'Личные данные',
-    clinics: role === 'doctor' ? 'Мои филиалы' : 'Мои клиники и филиалы',
-    visits: 'История посещений',
-    documents: 'Медицинские документы',
-    notifications: 'Уведомления',
-    settings: 'Настройки',
-    privacy: 'Конфиденциальность',
-    schedule: 'Расписание',
-    reviews: 'Отзывы',
-    reschedule: 'Перенос записи',
-  };
-
-  const handleCancelVisit = (visit: ProfileVisit) => {
-    Alert.alert('Отменить приём?', `Запись ${visit.id} будет отменена.`, [
-      { text: 'Оставить', style: 'cancel' },
-      {
-        text: 'Отменить',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            const result = await getBookingService().cancelAppointment(visit.id, visit.branchId, '3');
-            if (result.status !== 'CANCELLED') {
-              throw new Error('Сервер не подтвердил отмену записи.');
-            }
-            if (!isDemo) await updateSavedAppointment(visit.id, { status: 'cancelled' });
-            setVisits((current) =>
-              current.map((item) =>
-                item.id === visit.id ? { ...item, status: 'cancelled' } : item
-              )
-            );
-          } catch (error) {
-            Alert.alert(
-              'Не удалось отменить запись',
-              error instanceof Error ? error.message : 'Повторите попытку позже.'
-            );
-          }
-        },
-      },
-    ]);
-  };
-
-  const handleCancelJournalRecord = (record: JournalRecordDto) => {
-    Alert.alert(
-      'Отменить приём?',
-      `Запись № ${record.id} будет отменена в MyDoc.`,
-      [
-        { text: 'Оставить', style: 'cancel' },
-        {
-          text: 'Отменить',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              const result = await getBookingService().cancelAppointment(
-                record.id,
-                record.branchId,
-                '3',
-                'Изменено координатором в приложении'
-              );
-              if (result.status !== 'CANCELLED') {
-                throw new Error('Сервер не подтвердил отмену записи.');
-              }
-              setJournal((current) =>
-                current.map((item) =>
-                  item.id === record.id ? { ...item, recordStatus: 0 } : item
-                )
-              );
-              Alert.alert('Запись отменена', `Запись № ${record.id} освобождает слот.`);
-            } catch (error) {
-              Alert.alert(
-                'Не удалось отменить запись',
-                error instanceof Error ? error.message : 'Повторите попытку позже.'
-              );
-            }
-          },
-        },
-      ]
-    );
-  };
-
-  const handleRescheduleJournalRecord = (record: JournalRecordDto) => {
-    const serviceId = record.details.find((detail) => detail.detailStatus === 1)?.serviceId;
-    if (!serviceId) {
-      Alert.alert('Перенос недоступен', 'У записи отсутствует активная услуга.');
-      return;
-    }
-    const activeDetail =
-      record.details.find((detail) => detail.detailStatus === 1) ??
-      record.details[0];
-    setRescheduleVisit({
-      id: record.id,
-      status: 'upcoming',
-      branchId: record.branchId,
-      serviceId,
-      staffId: record.masterId,
-      durationSeconds: activeDetail?.durationSeconds ?? 1800,
-      date: formatUnixDate(record.day),
-      time: formatSecondsOfDay(record.timeFrom),
-      doctor: profile?.fullName ?? 'Специалист',
-      service: activeDetail ? `Услуга ID ${activeDetail.serviceId}` : 'Приём',
-      clinic: profile?.clinics.find((clinic) => clinic.id === record.branchId)?.name ?? '',
-      address: profile?.clinics.find((clinic) => clinic.id === record.branchId)?.address ?? '',
-    });
-    setSelectedSection('reschedule');
-  };
 
   const renderDetail = () => {
-    if (!selectedSection) return null;
-    if (selectedSection === 'reschedule') {
-      if (!rescheduleVisit) return null;
-      return (
-        <RescheduleVisitScreen
-          key={rescheduleVisit.id}
-          visit={rescheduleVisit}
-          onBack={() => {
-            setSelectedSection(role === 'doctor' ? 'schedule' : 'visits');
-            setRescheduleVisit(null);
-          }}
-          onSaved={(appointment: AppointmentRecordDto) => {
-            const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(appointment.date);
-            const displayDate = dateMatch
-              ? `${dateMatch[3]}.${dateMatch[2]}.${dateMatch[1]}`
-              : appointment.date;
-            if (!isDemo) void updateSavedAppointment(appointment.id, {
-              date: displayDate,
-              time: appointment.time,
-              status: 'upcoming',
-            });
-            setJournal((current) =>
-              current.map((item) =>
-                item.id === appointment.id
-                  ? {
-                    ...item,
-                    day: dateMatch ? formatIsoDateToUnix(appointment.date) : item.day,
-                    timeFrom:
-                      Number(appointment.time.slice(0, 2)) * 3600 +
-                      Number(appointment.time.slice(3, 5)) * 60,
-                  }
-                  : item
-              )
-            );
-            setVisits((current) =>
-              current.map((item) =>
-                item.id === appointment.id
-                  ? {
-                    ...item,
-                    date: displayDate,
-                    time: appointment.time,
-                    status: 'upcoming',
-                  }
-                  : item
-              )
-            );
-            setSelectedSection(role === 'doctor' ? 'schedule' : 'visits');
-            setRescheduleVisit(null);
-          }}
-        />
-      );
-    }
-    if (!profile) {
-      return (
-        <View style={styles.placeholderCard}>
-          <Text style={styles.placeholderTitle}>Профиль недоступен</Text>
-          <Text style={styles.placeholderText}>
-            {profileError || 'Дождитесь загрузки данных пользователя.'}
-          </Text>
+    if (selectedSection === 'settings') return <>
+      <View style={{ padding: 16, gap: 12 }}>
+        <Text style={styles.switchTitle}>{tr("Язык приложения")}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {(['ru','kk','en'] as const).map((language, index) => {
+            const selected = language === prefs.language;
+            return <Pressable key={language} accessibilityRole="radio" accessibilityState={{ checked: selected }}
+              onPress={() => change({ language })} style={[styles.languageOption, selected && styles.languageOptionActive]}>
+              <Text style={[styles.languageText, selected && styles.languageTextActive]}>{['Русский','Қазақша','English'][index]}</Text>
+            </Pressable>;
+          })}
         </View>
-      );
-    }
-
+      </View>
+      {([['dark',tr('Тёмный режим')], ['visits',tr('Записи и изменения')], ['documents',tr('Готовые документы')]] as const).map(([key,label]) =>
+        <View key={key} style={styles.switchRow}>
+          <View style={styles.switchText}>
+            <Text style={styles.switchTitle}>{label}</Text>
+            {key !== 'dark' && <Text style={styles.switchSubtitle}>{tr("В центре уведомлений")}</Text>}
+          </View>
+          <Switch accessibilityLabel={label} value={prefs[key]} onValueChange={value => change({ [key]: value })}
+            trackColor={{ true: colors.solid, false: colors.border }}/>
+        </View>)}
+    </>;
+    if (selectedSection === 'privacy') return <View style={styles.privacyContent}>
+      <ShieldCheck size={24} color={colors.accent}/>
+      <Text style={styles.placeholderTitle}>{tr("Защита медицинских данных")}</Text>
+      <Text style={styles.placeholderText}>{tr("Используйте только тестовые данные. На общем устройстве выходите из аккаунта после работы.")}</Text>
+    </View>;
+    if (!profile) return <Text style={styles.placeholderText}>{profileError || tr('Загрузка...')}</Text>;
     if (selectedSection === 'personal') {
       const rows = [
-        ['ФИО', profile.fullName],
-        ['Номер телефона', profile.phone],
-        ...(profile.birthDate ? [['Дата рождения', profile.birthDate]] : []),
-        ...(profile.sex ? [['Пол', profile.sex]] : []),
-        ...(profile.iinMasked ? [['ИИН', profile.iinMasked]] : []),
-        ...(profile.position ? [['Должность', profile.position]] : []),
-        ...(profile.specialization ? [['Специализация', profile.specialization]] : []),
+        [tr('ФИО'), profile.fullName],
+        [tr('Номер телефона'), profile.phone],
+        ...(profile.birthDate ? [[tr('Дата рождения'), profile.birthDate]] : []),
+        ...(profile.sex ? [[tr('Пол'), profile.sex]] : []),
+        ...(profile.iinMasked ? [[tr('ИИН'), profile.iinMasked]] : []),
+        ...(profile.position ? [[tr('Должность'), profile.position]] : []),
+        ...(profile.specialization ? [[tr('Специализация'), profile.specialization]] : []),
       ];
       return rows.map(([label, value]) => (
         <View key={label} style={styles.detailRow}>
           <Text style={styles.detailLabel}>{label}</Text>
-          <Text style={styles.detailValue}>{value}</Text>
+          <Text style={styles.detailValue}>{tr(value)}</Text>
         </View>
       ));
     }
@@ -576,12 +247,12 @@ export default function ProfileScreen({
                 </View>
               </View>
               {isDemo && <View style={styles.clinicDetails}>
-                <Text style={styles.detailSectionLabel}>Услуги</Text>
+                <Text style={styles.detailSectionLabel}>{tr("Услуги")}</Text>
                 {clinic.services.map((service) => (
                   <Text key={service} style={styles.bulletText}>• {service}</Text>
                 ))}
                 <Text style={[styles.detailSectionLabel, styles.detailSectionSpacing]}>
-                  Врачи
+                  {tr("Врачи")}
                 </Text>
                 {clinic.doctors.map((doctor) => (
                   <Text key={doctor} style={styles.bulletText}>• {doctor}</Text>
@@ -593,7 +264,7 @@ export default function ProfileScreen({
                   onPress={() => onOpenBooking(clinic.id)}
                   style={styles.smallPrimaryButton}
                 >
-                  <Text style={styles.smallPrimaryButtonText}>Записаться в филиал</Text>
+                  <Text style={styles.smallPrimaryButtonText}>{tr("Записаться в филиал")}</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -601,406 +272,22 @@ export default function ProfileScreen({
         </View>
       );
     }
-
-    if (selectedSection === 'reviews') {
-      return (
-        <View style={styles.infoCard}>
-          <View style={styles.infoIcon}>
-            <MessageSquareText size={20} color={colors.accent} />
-          </View>
-          <View style={styles.infoBody}>
-            <Text style={styles.infoTitle}>
-              {profile.rating?.toFixed(1)} · {profile.reviewsCount} отзывов
-            </Text>
-            <Text style={styles.infoSubtitle}>
-              Демонстрационный рейтинг
-            </Text>
-          </View>
-        </View>
-      );
-    }
-
-    if (selectedSection === 'visits') {
-      const statusText = {
-        upcoming: 'Предстоящий',
-        completed: 'Завершён',
-        cancelled: 'Отменён',
-      };
-      return (
-        <View>
-          {visits.map((visit) => (
-            <View key={visit.id} style={styles.visitCard}>
-              <View style={styles.visitTopRow}>
-                <View style={[
-                  styles.visitStatus,
-                  visit.status === 'completed' && styles.visitStatusCompleted,
-                  visit.status === 'cancelled' && styles.visitStatusCancelled,
-                ]}>
-                  <Text style={styles.visitStatusText}>{visit.journalState ?? statusText[visit.status]}</Text>
-                </View>
-                <Text style={styles.visitId}>№ {visit.id}</Text>
-              </View>
-              <Text style={styles.visitTitle}>{visit.service}</Text>
-              <Text style={styles.visitMeta}>{visit.date} · {visit.time}</Text>
-              <Text style={styles.visitMeta}>{visit.doctor}</Text>
-              <Text style={styles.visitMeta}>{visit.clinic}</Text>
-              {visit.status === 'upcoming' && !visit.readOnly ? (
-                <View style={styles.visitActions}>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => {
-                      setRescheduleVisit(visit);
-                      setSelectedSection('reschedule');
-                    }}
-                    style={styles.secondaryActionButton}
-                  >
-                    <Text style={styles.secondaryActionText}>Перенести</Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => handleCancelVisit(visit)}
-                    style={styles.dangerActionButton}
-                  >
-                    <Text style={styles.dangerActionText}>Отменить</Text>
-                  </Pressable>
-                </View>
-              ) : null}
-            </View>
-          ))}
-        </View>
-      );
-    }
-
-    if (selectedSection === 'documents') {
-      if (testStand && !isDemo) return <Exams />;
-      const documentLabels = {
-        protocol: 'Протокол',
-        analysis: 'Анализ',
-        certificate: 'Справка',
-        conclusion: 'Заключение',
-        recommendation: 'Назначение',
-      };
-      return (
-        <View>
-          {!documents.length && <Text style={styles.sectionNotice}>Нет доступных документов</Text>}
-          {documents.map((document) => (
-            <Pressable
-              key={document.id}
-              accessibilityRole="button"
-              onPress={() => {
-                const protocol = visits.find(v => v.id === document.id)?.protocol;
-                if (protocol) Alert.alert(document.title, protocol.findings + '\n\nРекомендации\n' + protocol.plan);
-              }}
-              style={styles.documentCard}
-            >
-              <View style={styles.documentIcon}>
-                <FileText size={20} color={colors.accent} />
-              </View>
-              <View style={styles.documentText}>
-                <Text style={styles.documentCategory}>
-                  {documentLabels[document.category]}
-                </Text>
-                <Text style={styles.documentTitle}>{document.title}</Text>
-                <Text style={styles.documentMeta}>{document.date} · {document.clinic}</Text>
-              </View>
-              <ChevronRight size={18} color={colors.muted} />
-            </Pressable>
-          ))}
-        </View>
-      );
-    }
-
-    if (selectedSection === 'notifications') {
-      const unreadCount = notifications.filter((item) => !item.read).length;
-      return (
-        <View>
-          <Text style={styles.sectionNotice}>
-            {isDemo ? 'События на этом устройстве' : 'События текущей сессии доступны по значку колокольчика.'}
-          </Text>
-          {unreadCount > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setNotifications((current) => current.map((item) => ({ ...item, read: true })))}
-              style={styles.markAllButton}
-            >
-              <Text style={styles.markAllText}>Отметить все как прочитанные</Text>
-            </Pressable>
-          ) : null}
-          {notifications.map((notification) => (
-            <Pressable
-              key={notification.id}
-              accessibilityRole="button"
-              onPress={() => setNotifications((current) => current.map((item) => item.id === notification.id ? { ...item, read: true } : item))}
-              style={[styles.notificationCard, !notification.read && styles.notificationUnread]}
-            >
-              <View style={[styles.notificationDot, notification.read && styles.notificationDotRead]} />
-              <View style={styles.notificationText}>
-                <Text style={styles.notificationTitle}>{notification.title}</Text>
-                <Text style={styles.notificationBody}>{notification.text}</Text>
-                <Text style={styles.notificationDate}>{notification.date}</Text>
-              </View>
-            </Pressable>
-          ))}
-        </View>
-      );
-    }
-
-    if (selectedSection === 'settings') {
-      const languages = [
-        { id: 'ru' as const, label: 'Русский' },
-        { id: 'kk' as const, label: 'Қазақша' },
-        { id: 'en' as const, label: 'English' },
-      ];
-      return (
-        <View>
-          <Text style={styles.detailSectionLabel}>Язык приложения</Text>
-          <View style={styles.languageRow}>
-            {languages.map((item) => (
-              <Pressable
-                key={item.id}
-                accessibilityRole="button"
-                onPress={() => setLanguage(item.id)}
-                style={[styles.languageOption, language === item.id && styles.languageOptionActive]}
-              >
-                <Text style={[styles.languageText, language === item.id && styles.languageTextActive]}>
-                  {item.label}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <View style={styles.switchRow}>
-            <View style={styles.switchText}>
-              <Text style={styles.switchTitle}>Тёмный режим</Text>
-              <Text style={styles.switchSubtitle}>Предпросмотр оформления</Text>
-            </View>
-            <Switch value={darkPreview} onValueChange={setDarkPreview} />
-          </View>
-
-          <View style={styles.switchRow}>
-            <View style={styles.switchText}>
-              <Text style={styles.switchTitle}>Push-уведомления</Text>
-              <Text style={styles.switchSubtitle}>Основные события приложения</Text>
-            </View>
-            <Switch value={pushEnabled} onValueChange={setPushEnabled} />
-          </View>
-
-          {pushEnabled ? (
-            <>
-              <View style={styles.switchRow}>
-                <View style={styles.switchText}>
-                  <Text style={styles.switchTitle}>Записи и изменения</Text>
-                </View>
-                <Switch value={appointmentPush} onValueChange={setAppointmentPush} />
-              </View>
-              <View style={styles.switchRow}>
-                <View style={styles.switchText}>
-                  <Text style={styles.switchTitle}>Готовность документов</Text>
-                </View>
-                <Switch value={documentPush} onValueChange={setDocumentPush} />
-              </View>
-            </>
-          ) : null}
-
-          <View style={styles.appInfo}>
-            <Text style={styles.appInfoTitle}>О приложении</Text>
-            <Text style={styles.appInfoText}>MyDoc · Версия 1.0.0</Text>
-          </View>
-          <Text style={styles.sectionNotice}>
-            Настройки сейчас работают только как предпросмотр. Приложение не меняет язык или тему и не сохраняет эти параметры; синхронизация ожидает API MyDoc.
-          </Text>
-        </View>
-      );
-    }
-
-    if (selectedSection === 'privacy') {
-      return (
-        <View style={styles.privacyContent}>
-          <View style={styles.privacyIcon}>
-            <ShieldCheck size={24} color={colors.accent} />
-          </View>
-          <Text style={styles.placeholderTitle}>Защита медицинских данных</Text>
-          <Text style={styles.placeholderText}>
-            Утверждённая политика MyDoc и управление согласиями будут подключены
-            после получения соответствующих текстов и API. Не вводите реальные
-            медицинские данные в демо-режиме.
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => Alert.alert('Политика конфиденциальности', 'Текст политики должен быть предоставлен и утверждён MyDoc до публикации.', [{ text: 'ОК' }])}
-            style={styles.policyButton}
-          >
-            <Text style={styles.policyButtonText}>Политика конфиденциальности</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => Alert.alert('Пользовательское соглашение', 'Текст соглашения должен быть предоставлен и утверждён MyDoc до публикации.', [{ text: 'ОК' }])}
-            style={styles.policyButton}
-          >
-            <Text style={styles.policyButtonText}>Пользовательское соглашение</Text>
-          </Pressable>
-        </View>
-      );
-    }
-
-    if (selectedSection === 'schedule') {
-      return (
-        <View>
-          {doctorScheduleLoading ? (
-            <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Загрузка расписания из MyDoc...</Text>
-              <ActivityIndicator color={colors.accent} />
-            </View>
-          ) : doctorScheduleError ? (
-            <View style={styles.detailRow}>
-              <Text style={styles.detailValue}>{doctorScheduleError}</Text>
-            </View>
-          ) : (
-            <>
-              <Text style={styles.detailSectionLabel}>График работы</Text>
-              {worktime.length === 0 ? (
-                <Text style={styles.placeholderText}>На сегодня смен не найдено.</Text>
-              ) : worktime.map((shift) => (
-                <View key={shift.id} style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>
-                    Филиал {shift.branchId}{shift.isStaff ? ' · штатный' : ''}
-                  </Text>
-                  <Text style={styles.detailValue}>
-                    {formatSecondsOfDay(shift.timeFrom)} — {formatSecondsOfDay(shift.timeTo)}
-                  </Text>
-                </View>
-              ))}
-
-              <Text style={[styles.detailSectionLabel, styles.detailSectionSpacing]}>
-                Записи на сегодня
-              </Text>
-              {journal.length === 0 ? (
-                <Text style={styles.placeholderText}>Активных записей не найдено.</Text>
-              ) : journal.map((record) => (
-                <View key={record.id} style={styles.visitCard}>
-                  <View style={styles.visitTopRow}>
-                    <View style={styles.visitStatus}>
-                      <Text style={styles.visitStatusText}>
-                        {journalStatusText(record.status)}
-                      </Text>
-                    </View>
-                    <Text style={styles.visitId}>№ {record.id}</Text>
-                  </View>
-                  <Text style={styles.visitTitle}>
-                    {record.comment || 'Приём пациента'}
-                  </Text>
-                  <Text style={styles.visitMeta}>
-                    Пациент ID {record.patientId}
-                  </Text>
-                  <Text style={styles.visitMeta}>
-                    {formatSecondsOfDay(record.timeFrom)} — {formatSecondsOfDay(record.timeTo)}
-                  </Text>
-                  {record.details.map((detail) => (
-                    <Text key={detail.detailId} style={styles.visitMeta}>
-                      Услуга ID {detail.serviceId} · {detail.cost.toLocaleString('ru-KZ')} ₸
-                    </Text>
-                  ))}
-                  {record.lastUpdateTime ? (
-                    <Text style={styles.visitMeta}>Обновлено: {record.lastUpdateTime}</Text>
-                  ) : null}
-                  {record.recordStatus === 1 ? (
-                    <View style={styles.visitActions}>
-                      <Pressable
-                        accessibilityRole="button"
-                        onPress={() => handleRescheduleJournalRecord(record)}
-                        style={styles.secondaryActionButton}
-                      >
-                        <Text style={styles.secondaryActionText}>Перенести</Text>
-                      </Pressable>
-                      <Pressable
-                        accessibilityRole="button"
-                        onPress={() => handleCancelJournalRecord(record)}
-                        style={styles.dangerActionButton}
-                      >
-                        <Text style={styles.dangerActionText}>Отменить</Text>
-                      </Pressable>
-                    </View>
-                  ) : (
-                    <Text style={styles.sectionNotice}>Запись отменена</Text>
-                  )}
-                </View>
-              ))}
-
-              <Text style={[styles.detailSectionLabel, styles.detailSectionSpacing]}>
-                История изменений записей
-              </Text>
-              {journalLog.length === 0 ? (
-                <Text style={styles.placeholderText}>Изменений записей пока нет.</Text>
-              ) : journalLog.map((entry) => (
-                <View key={entry.id} style={styles.visitCard}>
-                  <View style={styles.visitTopRow}>
-                    <View style={[
-                      styles.visitStatus,
-                      entry.operationType === 16 && styles.visitStatusCancelled,
-                    ]}>
-                      <Text style={styles.visitStatusText}>
-                        {journalOperationText(entry.operationType)}
-                      </Text>
-                    </View>
-                    <Text style={styles.visitId}>Запись № {entry.journalId}</Text>
-                  </View>
-                  <Text style={styles.visitMeta}>
-                    {formatUnixDateTime(entry.operationDate)} · Автор ID {entry.authorId}
-                  </Text>
-                  {entry.data.map((change, index) => (
-                    <View key={`${entry.id}-${index}`}>
-                      <Text style={styles.visitTitle}>
-                        Пациент ID {change.patientId}
-                      </Text>
-                      <Text style={styles.visitMeta}>
-                        {formatSecondsOfDay(change.timeFrom)} — {formatSecondsOfDay(change.timeTo)}
-                      </Text>
-                      {change.comment ? (
-                        <Text style={styles.visitMeta}>{change.comment}</Text>
-                      ) : null}
-                      <Text style={styles.visitMeta}>
-                        Врач ID {change.masterId} · статус {change.status}
-                        {change.sendNotice === 1 ? ' · SMS включено' : ' · SMS выключено'}
-                      </Text>
-                      {change.legalRepresentative ? (
-                        <Text style={styles.visitMeta}>
-                          Представитель: {change.legalRepresentative}
-                        </Text>
-                      ) : null}
-                    </View>
-                  ))}
-                </View>
-              ))}
-            </>
-          )}
-        </View>
-      );
-    }
-
     return null;
   };
-
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
+    <View style={styles.container}>
       {selectedSection ? (
         <View style={styles.detailHeader}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Назад"
-            onPress={() => {
-              if (selectedSection === 'reschedule') {
-                setSelectedSection('visits');
-                setRescheduleVisit(null);
-              } else {
-                setSelectedSection(null);
-              }
-            }}
+            accessibilityLabel={tr("Назад")}
+            onPress={() => setSelectedSection(null)}
             style={styles.backButton}
           >
             <ArrowLeft size={20} color={colors.text} />
           </Pressable>
           <Text style={styles.detailHeaderTitle}>
-            {sectionTitle[selectedSection]}
+            {menu.find(item => item.id === selectedSection)?.title}
           </Text>
           <View style={styles.headerSpacer} />
         </View>
@@ -1016,13 +303,6 @@ export default function ProfileScreen({
           <View style={styles.detailContent}>{renderDetail()}</View>
         ) : (
           <>
-            {isDemo ? (
-              <View style={styles.demoNotice}>
-                <Text style={styles.demoNoticeText}>
-                  Демо · только тестовые данные
-                </Text>
-              </View>
-            ) : null}
             {profileError ? (
               <View accessibilityRole="alert" style={styles.profileError}>
                 <Text style={styles.profileErrorText}>{profileError}</Text>
@@ -1032,7 +312,7 @@ export default function ProfileScreen({
               <Text style={styles.activeSectionLabel}>
                 {menu[activeMenuIndex]?.title}
               </Text>
-              <Text style={styles.gearHint}>Выберите раздел</Text>
+              <Text style={styles.gearHint}>{tr("Выберите раздел")}</Text>
             </View>
 
             <View style={styles.wheelHost} onLayout={handleWheelLayout}>
@@ -1124,7 +404,7 @@ export default function ProfileScreen({
                         >
                           <Icon
                             size={21}
-                            color={selected ? colors.surface : colors.accent}
+                            color={selected ? colors.onAccent : colors.accent}
                             strokeWidth={2}
                           />
                         </Pressable>
@@ -1142,35 +422,22 @@ export default function ProfileScreen({
                     </Text>
                   </View>
                   <Text numberOfLines={1} style={styles.centerName}>
-                    {profile?.fullName ||
-                      (profileError ? 'Профиль недоступен' : 'Загрузка...')}
+                    {(profile && tr(profile.fullName)) ||
+                      (profileError ? tr('Профиль недоступен') : tr('Загрузка...'))}
                   </Text>
                   <Text style={styles.centerRole}>
                     {role === 'doctor'
-                      ? profile?.position || 'Врач'
-                      : `Пациент · ID ${profile?.id || '—'}`}
+                      ? profile?.position || tr('Врач')
+                      : tr("Пациент")}
                   </Text>
                 </View>
               </View>
             </View>
 
-            <View style={styles.accountStatus}>
-              <ShieldCheck size={15} color={colors.accent} />
-              <Text style={styles.accountStatusText}>
-                {profile
-                  ? profile.accountConfirmed
-                    ? 'Аккаунт подтверждён'
-                    : 'Статус аккаунта не подтверждён'
-                  : profileError
-                    ? 'Статус аккаунта недоступен'
-                    : 'Загрузка статуса…'}
-              </Text>
-            </View>
-
             {role === 'doctor' && profile?.rating ? (
               <View style={styles.compactRating}>
                 <Text style={styles.compactRatingText}>
-                  ★ {profile.rating.toFixed(1)} · {profile.reviewsCount} отзывов
+                  ★ {profile.rating.toFixed(1)} · {profile.reviewsCount} {tr("отзывов")}
                 </Text>
               </View>
             ) : null}
@@ -1187,27 +454,18 @@ export default function ProfileScreen({
               pressed && styles.logoutPressed,
             ]}
           >
-            <LogOut size={18} color={colors.surface} />
-            <Text style={styles.logoutText}>Выйти</Text>
+            <LogOut size={18} color={colors.onAccent} />
+            <Text style={styles.logoutText}>{tr("Выйти")}</Text>
           </Pressable>
         </View>
       ) : null}
-    </SafeAreaView>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8F8FA' },
-  scrollContent: { paddingHorizontal: 16, paddingBottom: 86 },
-  demoNotice: {
-    alignSelf: 'center',
-    borderRadius: 12,
-    backgroundColor: colors.warningSoft,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    marginBottom: 6,
-  },
-  demoNoticeText: { color: colors.warning, fontSize: 11, fontWeight: '700' },
+const styles = themed(() => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
+  scrollContent: { paddingHorizontal: 16, paddingBottom: 16 },
   profileError: {
     borderRadius: 12,
     backgroundColor: colors.dangerSoft,
@@ -1245,7 +503,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 2,
     borderColor: colors.accentBorder,
-    backgroundColor: '#FCF8F9',
+    backgroundColor: colors.surface,
   },
   wheelItemPosition: {
     position: 'absolute',
@@ -1268,7 +526,7 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   wheelItemSelected: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.solid,
     borderColor: colors.accent,
     transform: [{ scale: 1.12 }],
   },
@@ -1309,109 +567,21 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   centerRole: { color: colors.muted, fontSize: 9, marginTop: 2, textAlign: 'center' },
-  accountStatus: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 2,
-  },
-  accountStatusText: { color: colors.accent, fontSize: 12, fontWeight: '700' },
   compactRating: { alignItems: 'center', marginTop: 5 },
   compactRatingText: { color: colors.warning, fontSize: 13, fontWeight: '800' },
-  logoutFooter: {
-    position: 'absolute',
-    right: 20,
-    bottom: 12,
-    zIndex: 2,
-  },
-  profileCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  avatar: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.accentTint,
-    borderWidth: 2,
-    borderColor: colors.accentSoft,
-  },
-  avatarText: { color: colors.accent, fontSize: 23, fontWeight: '800' },
-  profileText: { flex: 1, marginLeft: 14 },
-  profileName: { color: colors.text, fontSize: 18, fontWeight: '800' },
-  profileMeta: { color: colors.muted, fontSize: 13, marginTop: 4 },
-  confirmedBadge: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginTop: 9,
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    backgroundColor: colors.accentTint,
-  },
-  confirmedText: { color: colors.accent, fontSize: 12, fontWeight: '700' },
-  ratingCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginTop: 12,
-    paddingVertical: 14,
-  },
-  ratingValue: { color: colors.text, fontSize: 20, fontWeight: '800', textAlign: 'center' },
-  ratingLabel: { color: colors.muted, fontSize: 12, marginTop: 2, textAlign: 'center' },
-  ratingDivider: { width: 1, height: 38, backgroundColor: colors.border, marginHorizontal: 34 },
-  menuCard: {
-    marginTop: 12,
-    backgroundColor: colors.surface,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: 'hidden',
-  },
-  menuItem: {
-    minHeight: 58,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-  },
-  menuItemBorder: { borderBottomWidth: 1, borderBottomColor: colors.borderSubtle },
-  menuItemPressed: { backgroundColor: colors.accentTint },
-  menuIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.accentTint,
-  },
-  menuText: { flex: 1, marginHorizontal: 12 },
-  menuTitle: { color: colors.text, fontSize: 15, fontWeight: '700' },
-  menuSubtitle: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  logoutFooter: { alignItems: "center", paddingVertical: 12 },
   logoutButton: {
     height: 54,
     width: 112,
     borderRadius: 16,
-    backgroundColor: colors.danger,
+    backgroundColor: '#BD3350',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 9,
   },
   logoutPressed: { opacity: 0.72 },
-  logoutText: { color: colors.surface, fontSize: 15, fontWeight: '800' },
+  logoutText: { color: colors.onAccent, fontSize: 15, fontWeight: '800' },
   detailHeader: {
     height: 58,
     flexDirection: 'row',
@@ -1435,13 +605,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   headerSpacer: { width: 40 },
-  sectionNotice: {
-    color: colors.muted,
-    fontSize: 11,
-    lineHeight: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
   detailContent: {
     backgroundColor: colors.surface,
     borderRadius: 18,
@@ -1460,7 +623,6 @@ const styles = StyleSheet.create({
   },
   detailLabel: { color: colors.muted, fontSize: 13 },
   detailValue: { color: colors.text, fontSize: 14, fontWeight: '700', textAlign: 'right' },
-  inlineIcon: { marginRight: 10 },
   infoCard: {
     minHeight: 74,
     flexDirection: 'row',
@@ -1498,110 +660,13 @@ const styles = StyleSheet.create({
     height: 42,
     marginHorizontal: 14,
     borderRadius: 12,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.solid,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  smallPrimaryButtonText: { color: colors.surface, fontSize: 14, fontWeight: '800' },
-  visitCard: {
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
-  },
-  visitTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  visitStatus: {
-    borderRadius: 10,
-    backgroundColor: colors.accentTint,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-  },
-  visitStatusCompleted: { backgroundColor: '#EDF7F2' },
-  visitStatusCancelled: { backgroundColor: colors.dangerSoft },
-  visitStatusText: { color: colors.accent, fontSize: 11, fontWeight: '800' },
-  visitId: { color: colors.muted, fontSize: 12 },
-  visitTitle: { color: colors.text, fontSize: 16, fontWeight: '800', marginTop: 12 },
-  visitMeta: { color: colors.muted, fontSize: 13, marginTop: 5 },
-  visitActions: { flexDirection: 'row', gap: 8, marginTop: 14 },
-  secondaryActionButton: {
-    flex: 1,
-    height: 40,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.accentBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryActionText: { color: colors.accent, fontSize: 13, fontWeight: '800' },
-  dangerActionButton: {
-    flex: 1,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: colors.dangerSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dangerActionText: { color: colors.danger, fontSize: 13, fontWeight: '800' },
-  documentCard: {
-    minHeight: 82,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
-  },
-  documentIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.accentTint,
-  },
-  documentText: { flex: 1, marginHorizontal: 12 },
-  documentCategory: { color: colors.accent, fontSize: 11, fontWeight: '800' },
-  documentTitle: { color: colors.text, fontSize: 14, fontWeight: '800', marginTop: 3 },
-  documentMeta: { color: colors.muted, fontSize: 11, marginTop: 4 },
-  markAllButton: {
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
-  },
-  markAllText: { color: colors.accent, fontSize: 13, fontWeight: '800' },
-  notificationCard: {
-    minHeight: 96,
-    flexDirection: 'row',
-    padding: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
-  },
-  notificationUnread: { backgroundColor: colors.accentTint },
-  notificationDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.accent,
-    marginTop: 7,
-  },
-  notificationDotRead: { backgroundColor: colors.border },
-  notificationText: { flex: 1, marginLeft: 12 },
-  notificationTitle: { color: colors.text, fontSize: 14, fontWeight: '800' },
-  notificationBody: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 4 },
-  notificationDate: { color: colors.muted, fontSize: 11, marginTop: 6 },
-  languageRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingBottom: 8,
-  },
+  smallPrimaryButtonText: { color: colors.onAccent, fontSize: 14, fontWeight: '800' },
   languageOption: {
-    height: 38,
+    minHeight: 44,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: colors.border,
@@ -1623,38 +688,7 @@ const styles = StyleSheet.create({
   switchText: { flex: 1, marginRight: 12 },
   switchTitle: { color: colors.text, fontSize: 14, fontWeight: '800' },
   switchSubtitle: { color: colors.muted, fontSize: 12, marginTop: 3 },
-  appInfo: { padding: 14, borderTopWidth: 1, borderTopColor: colors.borderSubtle },
-  appInfoTitle: { color: colors.text, fontSize: 14, fontWeight: '800' },
-  appInfoText: { color: colors.muted, fontSize: 12, marginTop: 5 },
   privacyContent: { alignItems: 'center', padding: 20 },
-  privacyIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.accentTint,
-  },
-  policyButton: {
-    width: '100%',
-    height: 46,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.accentBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 10,
-  },
-  policyButtonText: { color: colors.accent, fontSize: 13, fontWeight: '800' },
-  placeholderCard: { alignItems: 'center', padding: 24 },
-  placeholderIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.accentTint,
-  },
   placeholderTitle: {
     color: colors.text,
     fontSize: 16,
@@ -1669,4 +703,4 @@ const styles = StyleSheet.create({
     marginTop: 8,
     textAlign: 'center',
   },
-});
+}));

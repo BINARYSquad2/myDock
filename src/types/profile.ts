@@ -9,6 +9,7 @@ export interface ProfileClinic {
 }
 
 export interface ProfileVisit {
+  patientId?: string;
   readOnly?: boolean;
   journalState?: string;
   id: string;

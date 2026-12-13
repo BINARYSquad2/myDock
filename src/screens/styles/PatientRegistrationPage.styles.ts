@@ -1,9 +1,10 @@
+import { colors, themed } from '../../theme';
 import { StyleSheet } from 'react-native';
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
   },
   content: {
     paddingHorizontal: 24,
@@ -19,7 +20,7 @@ const styles = StyleSheet.create({
     marginLeft: -8,
   },
   title: {
-    color: '#1D2C46',
+    color: colors.text,
     fontSize: 27,
     lineHeight: 34,
     fontWeight: '700',
@@ -27,13 +28,13 @@ const styles = StyleSheet.create({
   subtitle: {
     marginTop: 8,
     marginBottom: 22,
-    color: '#77869A',
+    color: colors.muted,
     fontSize: 14,
     lineHeight: 21,
   },
   label: {
     marginBottom: 7,
-    color: '#25334A',
+    color: colors.text,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -42,7 +43,7 @@ const styles = StyleSheet.create({
     marginBottom: 18,
     paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: '#E1E7EF',
+    borderColor: colors.border,
     borderRadius: 13,
     flexDirection: 'row',
     alignItems: 'center',
@@ -51,13 +52,13 @@ const styles = StyleSheet.create({
   pickerValue: {
     flex: 1,
     marginRight: 10,
-    color: '#25334A',
+    color: colors.text,
     fontSize: 15,
   },
   pickerPlaceholder: {
     flex: 1,
     marginRight: 10,
-    color: '#9AA6B5',
+    color: colors.muted,
     fontSize: 15,
   },
   textInput: {
@@ -65,15 +66,15 @@ const styles = StyleSheet.create({
     marginBottom: 18,
     paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: '#E1E7EF',
+    borderColor: colors.border,
     borderRadius: 13,
-    color: '#25334A',
+    color: colors.text,
     fontSize: 15,
   },
   fieldHint: {
     marginTop: -12,
     marginBottom: 18,
-    color: '#77869A',
+    color: colors.muted,
     fontSize: 12,
     lineHeight: 18,
   },
@@ -81,7 +82,7 @@ const styles = StyleSheet.create({
     marginBottom: 18,
     padding: 4,
     borderRadius: 12,
-    backgroundColor: '#F0F3F8',
+    backgroundColor: colors.input,
     flexDirection: 'row',
   },
   segment: {
@@ -93,20 +94,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   segmentActive: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
   },
   segmentText: {
-    color: '#77869A',
+    color: colors.muted,
     fontSize: 13,
     fontWeight: '600',
   },
   segmentTextActive: {
-    color: '#25334A',
+    color: colors.text,
   },
   notice: {
     marginTop: 2,
     marginBottom: 16,
-    color: '#667895',
+    color: colors.muted,
     fontSize: 13,
     lineHeight: 19,
   },
@@ -114,12 +115,12 @@ const styles = StyleSheet.create({
     minHeight: 52,
     marginTop: 10,
     borderRadius: 15,
-    backgroundColor: '#4A8BFF',
+    backgroundColor: colors.solid,
     alignItems: 'center',
     justifyContent: 'center',
   },
   submitButtonText: {
-    color: '#FFFFFF',
+    color: colors.onAccent,
     fontSize: 15,
     fontWeight: '700',
   },
@@ -130,17 +131,17 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 10,
-    color: '#77869A',
+    color: colors.muted,
     fontSize: 14,
   },
   errorCard: {
     padding: 16,
     borderRadius: 14,
-    backgroundColor: '#FFF5F2',
+    backgroundColor: colors.warningSoft,
   },
   errorText: {
     marginBottom: 10,
-    color: '#A14D20',
+    color: colors.warning,
     fontSize: 13,
     lineHeight: 19,
   },
@@ -150,7 +151,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   retryButtonText: {
-    color: '#3978DB',
+    color: colors.accent,
     fontWeight: '700',
   },
   successCard: {
@@ -158,7 +159,7 @@ const styles = StyleSheet.create({
   },
   successId: {
     marginBottom: 12,
-    color: '#25334A',
+    color: colors.text,
     fontSize: 16,
     fontWeight: '700',
   },
@@ -177,27 +178,27 @@ const styles = StyleSheet.create({
     paddingBottom: 28,
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
   },
   modalTitle: {
     marginBottom: 14,
-    color: '#1D2C46',
+    color: colors.text,
     fontSize: 18,
     fontWeight: '700',
   },
   modalOption: {
     minHeight: 48,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E8EDF4',
+    borderBottomColor: colors.border,
     justifyContent: 'center',
   },
   modalOptionText: {
-    color: '#25334A',
+    color: colors.text,
     fontSize: 15,
   },
   pressed: {
     opacity: 0.72,
   },
-});
+}));
 
 export default styles;

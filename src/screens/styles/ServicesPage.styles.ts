@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
-import { colors } from '../../theme';
+import { colors, themed } from '../../theme';
 
-export default StyleSheet.create({
+export default themed(() => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   header: {
     height: 76,
@@ -40,7 +40,7 @@ export default StyleSheet.create({
   featureBanner: {
     minHeight: 96,
     borderRadius: 20,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.solid,
     padding: 14,
     flexDirection: 'row',
     alignItems: 'center',
@@ -54,13 +54,13 @@ export default StyleSheet.create({
     justifyContent: 'center',
   },
   bannerText: { flex: 1, paddingHorizontal: 12 },
-  bannerTitle: { color: colors.surface, fontSize: 16, fontWeight: '800' },
+  bannerTitle: { color: colors.onAccent, fontSize: 16, fontWeight: '800' },
   bannerSubtitle: { color: '#DCEAFF', fontSize: 12, lineHeight: 17, marginTop: 4 },
   sectionTitle: { color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 20, marginBottom: 12 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   categoryCard: {
     width: '48%',
-    minHeight: 150,
+    minHeight: 120,
     borderRadius: 18,
     borderWidth: 1,
     borderColor: colors.border,
@@ -76,7 +76,7 @@ export default StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  categoryIconActive: { backgroundColor: colors.accent },
+  categoryIconActive: { backgroundColor: colors.solid },
   categoryTitle: { color: colors.text, fontSize: 14, lineHeight: 19, fontWeight: '800', marginTop: 12 },
   categorySubtitle: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 3, paddingRight: 12 },
   categoryArrow: { position: 'absolute', right: 12, bottom: 12 },
@@ -108,4 +108,4 @@ export default StyleSheet.create({
   emptyTitle: { color: colors.text, fontSize: 15, fontWeight: '800', marginTop: 10 },
   emptySubtitle: { color: colors.muted, fontSize: 12, marginTop: 4 },
   pressed: { opacity: 0.72, transform: [{ scale: 0.985 }] },
-});
+}));

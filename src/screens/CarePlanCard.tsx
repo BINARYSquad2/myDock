@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
@@ -7,7 +8,7 @@ import { reminderTime, tasksFor, type Task } from '../services/carePlan';
 import { followUpService } from '../services/demoCatalog';
 import { updateSavedAppointment } from '../services/appointmentStore';
 import { cancelReminder, scheduleReminder } from '../services/reminders';
-import { colors } from '../theme';
+import { colors, themed } from '../theme';
 import { getAlmatyDateIso } from '../utils/almatyTime';
 import { ui } from './VisitTools';
 
@@ -41,7 +42,7 @@ export function CarePlanCard({ visit, refresh }: { visit: ProfileVisit; refresh:
       await refresh();
     } catch (error) {
       if (scheduled) await cancelReminder(scheduled).catch(() => {});
-      Alert.alert('План не обновлён', error instanceof Error ? error.message : 'Попробуйте ещё раз.');
+      Alert.alert(tr('План не обновлён'), error instanceof Error ? error.message : tr('Попробуйте ещё раз.'));
     } finally { setBusy(false); }
   }
 
@@ -57,27 +58,27 @@ export function CarePlanCard({ visit, refresh }: { visit: ProfileVisit; refresh:
     <Text style={ui.meta}>{visit.doctor}</Text>
     <View style={s.line}>
       <View style={s.track}><View style={[s.fill, { width: `${100 * done.length / tasks.length}%` }]} /></View>
-      <Text style={ui.link}>{done.length} из {tasks.length}</Text>
+      <Text style={ui.link}>{done.length} {tr("из")} {tasks.length}</Text>
     </View>
     {visible.map(task => {
       const checked = done.includes(task.id);
       const enabled = !!reminders[task.id];
       const Icon = enabled ? BellRing : Bell;
-      const day = task.day ? task.day.split('-').reverse().join('.') : 'Без даты';
+      const day = task.day ? task.day.split('-').reverse().join('.') : tr('Без даты');
       return <View key={task.id} style={s.item}>
         <View style={s.line}>
           <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} disabled={busy}
             onPress={() => change(task, 'check')} style={({ pressed }) => [s.checkRow, pressed && s.pressed]}>
-            <View style={[s.box, checked && s.done]}>{checked && <Check color={colors.surface} size={16} />}</View>
+            <View style={[s.box, checked && s.done]}>{checked && <Check color={colors.onAccent} size={16} />}</View>
             <View style={s.grow}>
               <Text style={s.date}>{day}{task.time && ' · ' + task.time}</Text>
               <Text style={[ui.body, checked && s.strike]}>{task.title}</Text>
-              <Text style={ui.meta}>{task.detail ?? labels[task.kind]}{enabled && reminderTime(task) > now ? ' · Напомнить в ' + (task.time ?? '09:00') : ''}</Text>
+              <Text style={ui.meta}>{task.detail ?? tr(labels[task.kind])}{enabled && reminderTime(task) > now ? tr(' · Напомнить в ') + (task.time ?? '09:00') : ''}</Text>
             </View>
           </Pressable>
           {!checked && reminderTime(task) > now && <Pressable disabled={busy}
             accessibilityRole="switch" accessibilityState={{ checked: enabled }}
-            accessibilityLabel={'Напоминание в ' + (task.time ?? '09:00') + ' · ' + task.title}
+            accessibilityLabel={tr('Напоминание в ') + (task.time ?? '09:00') + ' · ' + task.title}
             onPress={() => change(task, 'remind')} style={[s.bell, enabled && s.on]}>
             <Icon size={18} color={enabled ? colors.accent : colors.muted}/>
           </Pressable>}
@@ -87,18 +88,18 @@ export function CarePlanCard({ visit, refresh }: { visit: ProfileVisit; refresh:
             pathname: '/appointment', params: { branchId: visit.branchId, staffId: visit.staffId,
               serviceId: followUpService(visit), date: task.day && task.day >= getAlmatyDateIso() ? task.day : getAlmatyDateIso(1) },
           })}>
-          <CalendarPlus size={18} color={colors.surface} /><Text style={ui.white}>К тому же врачу</Text>
+          <CalendarPlus size={18} color={colors.onAccent} /><Text style={ui.white}>{tr("К тому же врачу")}</Text>
         </Pressable>}
       </View>;
     })}
     {tasks.length > 5 && <Pressable style={s.more} onPress={() => setExpanded(!expanded)}>
-      <Text style={ui.link}>{expanded ? 'Свернуть' : 'Весь план · ' + tasks.length}</Text>
+      <Text style={ui.link}>{expanded ? tr('Свернуть') : tr('Весь план · ') + tasks.length}</Text>
       {expanded ? <ChevronUp color={colors.accent} size={18}/> : <ChevronDown color={colors.accent} size={18}/>}
     </Pressable>}
   </View>;
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   grow: { flex: 1, gap: 2 },
   track: { flex: 1, borderRadius: 5, backgroundColor: colors.borderSubtle, height: 7 },
@@ -111,7 +112,7 @@ const s = StyleSheet.create({
   date: { fontSize: 12, fontWeight: '700', color: colors.accent },
   bell: { borderRadius: 16, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.input },
   on: { backgroundColor: colors.accentSoft },
-  book: { marginTop: 12, minHeight: 48, borderRadius: 14, backgroundColor: colors.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  book: { marginTop: 12, minHeight: 48, borderRadius: 14, backgroundColor: colors.solid, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   pressed: { opacity: 0.7 },
   more: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: 44, gap: 8 },
-});
+}));

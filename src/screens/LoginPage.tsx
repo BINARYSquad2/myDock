@@ -1,5 +1,5 @@
+import { tr } from '../i18n';
 import { testStand } from '../services/apiBase';
-import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import {
   Pressable,
@@ -62,7 +62,7 @@ export default function LoginPage({
   const validPhone = () => {
     const digits = phone.replace(/\D/g, '');
     if (digits.length < 10 || digits.length > 15) {
-      setNotice('Введите номер WhatsApp с кодом страны.');
+      setNotice(tr('Введите номер WhatsApp с кодом страны.'));
       return false;
     }
     return true;
@@ -74,15 +74,15 @@ export default function LoginPage({
     }
     if (role === 'doctor' && doctorLoginMethod === 'otp') {
       if (!otpChallengeId) {
-        setNotice('Сначала запросите код для входа.');
+        setNotice(tr('Сначала запросите код для входа.'));
         return;
       }
       if (!/^\d{6}$/.test(code)) {
-        setNotice('Введите 6-значный код.');
+        setNotice(tr('Введите 6-значный код.'));
         return;
       }
     } else if (!password) {
-      setNotice('Введите пароль.');
+      setNotice(tr('Введите пароль.'));
       return;
     }
 
@@ -94,7 +94,7 @@ export default function LoginPage({
         : await loginWithPassword(phone, password, role);
       if (active.current) onSuccess(session);
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Не удалось войти.');
+      setNotice(error instanceof Error ? error.message : tr('Не удалось войти.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -110,9 +110,9 @@ export default function LoginPage({
       const challenge = await requestDoctorOTP(phone);
       setOtpChallengeId(challenge.challengeId);
       setCode('');
-      setNotice('Код отправлен в WhatsApp. Он действует 5 минут.');
+      setNotice(tr('Код отправлен в WhatsApp. Он действует 5 минут.'));
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Не удалось отправить код.');
+      setNotice(error instanceof Error ? error.message : tr('Не удалось отправить код.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -122,7 +122,7 @@ export default function LoginPage({
     if (!validPhone()) {
       return;
     }
-    setNotice('Сброс пароля пока недоступен в локальном режиме входа.');
+    setNotice(tr('Сброс пароля пока недоступен в локальном режиме входа.'));
   };
 
   const submitRecovery = () => {
@@ -130,25 +130,24 @@ export default function LoginPage({
       return;
     }
     if (!/^\d{6}$/.test(code)) {
-      setNotice('Введите 6-значный код.');
+      setNotice(tr('Введите 6-значный код.'));
       return;
     }
     if (newPassword.length < 8) {
-      setNotice('Новый пароль должен содержать не менее 8 символов.');
+      setNotice(tr('Новый пароль должен содержать не менее 8 символов.'));
       return;
     }
     if (newPassword !== confirmPassword) {
-      setNotice('Пароли не совпадают.');
+      setNotice(tr('Пароли не совпадают.'));
       return;
     }
-    setNotice('Сброс пароля пока недоступен в локальном режиме входа.');
+    setNotice(tr('Сброс пароля пока недоступен в локальном режиме входа.'));
   };
 
   const isRecovery = mode === 'recovery';
 
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
-      <StatusBar style="dark" />
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
@@ -158,7 +157,7 @@ export default function LoginPage({
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Назад"
+          accessibilityLabel={tr("Назад")}
           disabled={isSubmitting}
           onPress={isRecovery ? () => changeMode('login') : onBack}
           style={({ pressed }) => [
@@ -173,23 +172,23 @@ export default function LoginPage({
           <Text style={styles.eyebrow}>MyDoc</Text>
           <Text style={styles.title}>
             {isRecovery
-              ? 'Восстановление пароля'
+              ? tr('Восстановление пароля')
               : role === 'doctor'
-                ? 'Вход для врача'
-                : 'Вход для пациента'}
+                ? tr('Вход для врача')
+                : tr('Вход для пациента')}
           </Text>
           <Text style={styles.subtitle}>
             {isRecovery
-              ? 'Укажите номер телефона, привязанный к аккаунту'
-              : offline ? 'Демо · 77771234567 · пароль demo2026' : testStand ? 'Стенд MyDoc · локальный вход. Введите тестовый номер и пароль приложения.' : 'Войдите по номеру WhatsApp и паролю'}
+              ? tr('Укажите номер телефона, привязанный к аккаунту')
+              : offline ? tr('Демо · 77771234567 · пароль demo2026') : testStand ? tr('Стенд MyDoc · локальный вход. Введите тестовый номер и пароль приложения.') : tr('Войдите по номеру WhatsApp и паролю')}
           </Text>
         </View>
 
         {isRecovery ? (
           <View style={styles.form}>
-            <Text style={styles.inputLabel}>Номер телефона</Text>
+            <Text style={styles.inputLabel}>{tr("Номер телефона")}</Text>
             <TextInput
-              accessibilityLabel="Номер телефона для восстановления пароля"
+              accessibilityLabel={tr("Номер телефона для восстановления пароля")}
               autoComplete="tel"
               keyboardType="phone-pad"
               onChangeText={(value) => {
@@ -212,13 +211,13 @@ export default function LoginPage({
               ]}
             >
               <Text style={styles.secondaryActionText}>
-                Отправить 6-значный код
+                {tr("Отправить 6-значный код")}
               </Text>
             </Pressable>
 
-            <Text style={styles.inputLabel}>Код подтверждения</Text>
+            <Text style={styles.inputLabel}>{tr("Код подтверждения")}</Text>
             <TextInput
-              accessibilityLabel="6-значный код подтверждения"
+              accessibilityLabel={tr("6-значный код подтверждения")}
               autoComplete="one-time-code"
               keyboardType="number-pad"
               maxLength={6}
@@ -226,22 +225,22 @@ export default function LoginPage({
                 setCode(value.replace(/\D/g, '').slice(0, 6));
                 setNotice('');
               }}
-              placeholder="Введите 6 цифр"
+              placeholder={tr("Введите 6 цифр")}
               placeholderTextColor={colors.muted}
               style={styles.textInput}
               textContentType="oneTimeCode"
               value={code}
             />
 
-            <Text style={styles.inputLabel}>Новый пароль</Text>
+            <Text style={styles.inputLabel}>{tr("Новый пароль")}</Text>
             <TextInput
-              accessibilityLabel="Новый пароль"
+              accessibilityLabel={tr("Новый пароль")}
               autoCapitalize="none"
               onChangeText={(value) => {
                 setNewPassword(value);
                 setNotice('');
               }}
-              placeholder="Не менее 8 символов"
+              placeholder={tr("Не менее 8 символов")}
               placeholderTextColor={colors.muted}
               secureTextEntry
               style={styles.textInput}
@@ -249,15 +248,15 @@ export default function LoginPage({
               value={newPassword}
             />
 
-            <Text style={styles.inputLabel}>Повторите пароль</Text>
+            <Text style={styles.inputLabel}>{tr("Повторите пароль")}</Text>
             <TextInput
-              accessibilityLabel="Подтверждение нового пароля"
+              accessibilityLabel={tr("Подтверждение нового пароля")}
               autoCapitalize="none"
               onChangeText={(value) => {
                 setConfirmPassword(value);
                 setNotice('');
               }}
-              placeholder="Повторите новый пароль"
+              placeholder={tr("Повторите новый пароль")}
               placeholderTextColor={colors.muted}
               secureTextEntry
               style={styles.textInput}
@@ -267,9 +266,9 @@ export default function LoginPage({
           </View>
         ) : (
           <View style={styles.form}>
-            <Text style={styles.inputLabel}>Номер телефона WhatsApp</Text>
+            <Text style={styles.inputLabel}>{tr("Номер телефона WhatsApp")}</Text>
             <TextInput
-              accessibilityLabel="Номер телефона WhatsApp"
+              accessibilityLabel={tr("Номер телефона WhatsApp")}
               autoComplete="tel"
               keyboardType="phone-pad"
               maxLength={24}
@@ -305,7 +304,7 @@ export default function LoginPage({
                       doctorLoginMethod === 'password' && styles.loginMethodTextActive,
                     ]}
                   >
-                    Пароль
+                    {tr("Пароль")}
                   </Text>
                 </Pressable>
                 <Pressable
@@ -327,7 +326,7 @@ export default function LoginPage({
                       doctorLoginMethod === 'otp' && styles.loginMethodTextActive,
                     ]}
                   >
-                    Код WhatsApp
+                    {tr("Код WhatsApp")}
                   </Text>
                 </Pressable>
               </View>
@@ -337,9 +336,9 @@ export default function LoginPage({
               <>
                 {otpChallengeId ? (
                   <>
-                    <Text style={styles.inputLabel}>Код из WhatsApp</Text>
+                    <Text style={styles.inputLabel}>{tr("Код из WhatsApp")}</Text>
                     <TextInput
-                      accessibilityLabel="6-значный код из WhatsApp"
+                      accessibilityLabel={tr("6-значный код из WhatsApp")}
                       autoComplete="one-time-code"
                       keyboardType="number-pad"
                       maxLength={6}
@@ -347,7 +346,7 @@ export default function LoginPage({
                         setCode(value.replace(/\D/g, '').slice(0, 6));
                         setNotice('');
                       }}
-                      placeholder="Введите 6 цифр"
+                      placeholder={tr("Введите 6 цифр")}
                       placeholderTextColor={colors.muted}
                       style={styles.textInput}
                       textContentType="oneTimeCode"
@@ -362,7 +361,7 @@ export default function LoginPage({
                         pressed && styles.pressed,
                       ]}
                     >
-                      <Text style={styles.secondaryActionText}>Отправить код повторно</Text>
+                      <Text style={styles.secondaryActionText}>{tr("Отправить код повторно")}</Text>
                     </Pressable>
                   </>
                 ) : (
@@ -376,22 +375,22 @@ export default function LoginPage({
                     ]}
                   >
                     <Text style={styles.secondaryActionText}>
-                      Отправить код в WhatsApp
+                      {tr("Отправить код в WhatsApp")}
                     </Text>
                   </Pressable>
                 )}
               </>
             ) : (
               <>
-                <Text style={styles.inputLabel}>Пароль</Text>
+                <Text style={styles.inputLabel}>{tr("Пароль")}</Text>
                 <TextInput
-                  accessibilityLabel="Пароль"
+                  accessibilityLabel={tr("Пароль")}
                   autoCapitalize="none"
                   onChangeText={(value) => {
                     setPassword(value);
                     setNotice('');
                   }}
-                  placeholder="Введите пароль"
+                  placeholder={tr("Введите пароль")}
                   placeholderTextColor={colors.muted}
                   secureTextEntry
                   style={styles.textInput}
@@ -407,7 +406,7 @@ export default function LoginPage({
                       pressed && styles.pressed,
                     ]}
                   >
-                    <Text style={styles.forgotPasswordText}>Забыли пароль?</Text>
+                    <Text style={styles.forgotPasswordText}>{tr("Забыли пароль?")}</Text>
                   </Pressable>
                 ) : null}
               </>
@@ -433,10 +432,10 @@ export default function LoginPage({
         >
           <Text style={styles.primaryButtonText}>
             {isRecovery
-              ? 'Сохранить новый пароль'
+              ? tr('Сохранить новый пароль')
               : role === 'doctor' && doctorLoginMethod === 'otp'
-                ? 'Подтвердить код'
-                : 'Войти'}
+                ? tr('Подтвердить код')
+                : tr('Войти')}
           </Text>
         </Pressable>
 
@@ -451,7 +450,7 @@ export default function LoginPage({
             ]}
           >
             <Text style={styles.registerLinkText}>
-              Нет карточки пациента? Зарегистрироваться
+              {tr("Нет карточки пациента? Зарегистрироваться")}
             </Text>
           </Pressable>
         )}

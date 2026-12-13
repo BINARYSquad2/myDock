@@ -1,3 +1,4 @@
+import { serviceTitle } from './catalog';
 import {
   AppointmentRecordDto,
   BookingApiError,
@@ -240,7 +241,7 @@ function toServices(payload: unknown): ServiceDto[] {
       categoryId: typeof value.cat_id === 'number' || typeof value.cat_id === 'string'
         ? String(value.cat_id)
         : '',
-      title: requiredString(value.name, 'services[].name'),
+      title: serviceTitle(requiredString(value.name, 'services[].name')),
       priceKzt: requiredNumber(value.cost, 'services[].cost'),
       durationMin: Math.ceil(durationSeconds / 60),
       durationSeconds,

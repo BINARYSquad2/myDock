@@ -1,5 +1,6 @@
+import { tr } from './src/i18n';
+import { usePreferences } from './src/preferences';
 import React, { useContext } from 'react';
-import { StatusBar } from 'expo-status-bar';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, Redirect, useLocalSearchParams } from 'expo-router';
@@ -15,42 +16,42 @@ import HistoryPage from './src/screens/HistoryPage';
 import DoctorCabinetPage from './src/screens/DoctorCabinetPage';
 
 import ProfileScreen from './src/screens/ProfileScreen';
-import { colors } from './src/theme';
+import { colors, themed } from './src/theme';
 
 type Tab = 'Home' | 'Visits' | 'Patients' | 'History' | 'Profile';
 
 export default function App() {
+  'use no memo';
   const { role, setRole } = useContext(Session);
   const { tab } = useLocalSearchParams();
+  usePreferences();
   if (!role) return <Redirect href="/" />;
   const demoMode = isDemo();
   const doctor = role === 'doctor';
-  const currentRole = doctor ? 'Вы — врач' : 'Вы — пациент';
-  const switchLabel = doctor ? 'В режим пациента' : 'В режим врача';
+  const currentRole = doctor ? tr('Вы — врач') : tr('Вы — пациент');
+  const switchLabel = doctor ? tr('В режим пациента') : tr('В режим врача');
   const tabs: { name: Tab; icon: typeof House; label: string }[] = doctor
     ? [
-        ...(demoMode ? [{ name: 'Home' as const, icon: House, label: 'Сегодня' }] : []),
-        { name: 'Visits', icon: CalendarDays, label: 'Расписание' },
-        ...(demoMode ? [
-          { name: 'Patients' as const, icon: Users, label: 'Пациенты' },
-          { name: 'History' as const, icon: History, label: 'История' },
-        ] : []),
-        { name: 'Profile', icon: UserRound, label: 'Профиль' },
+        { name: 'Home' as const, icon: House, label: tr('Сегодня') },
+        { name: 'Visits', icon: CalendarDays, label: tr('Расписание') },
+        { name: 'Patients' as const, icon: Users, label: tr('Пациенты') },
+        { name: 'History' as const, icon: History, label: tr('История') },
+        { name: 'Profile', icon: UserRound, label: tr('Профиль') },
       ]
     : [
-        { name: 'Home', icon: House, label: 'Главная' },
-        { name: 'Visits', icon: CalendarDays, label: 'Записи' },
-        { name: 'History', icon: ClipboardPlus, label: 'Медкарта' },
-        { name: 'Profile', icon: UserRound, label: 'Профиль' },
+        { name: 'Home', icon: House, label: tr('Главная') },
+        { name: 'Visits', icon: CalendarDays, label: tr('Записи') },
+        { name: 'History', icon: ClipboardPlus, label: tr('Медкарта') },
+        { name: 'Profile', icon: UserRound, label: tr('Профиль') },
       ];
   const activeTab = tabs.find(item => item.name === tab)?.name ?? tabs[0].name;
   const setActiveTab = (value: Tab) => router.setParams({ tab: value, section: 'plan' });
   const titles: Record<Tab, string> = {
-    Home: doctor ? 'Сегодня' : demoMode ? 'Привет, Иван' : 'Мой кабинет',
-    Visits: doctor ? 'Расписание' : 'Мои записи',
-    Patients: 'Пациенты',
-    History: doctor ? 'История приёмов' : 'Медкарта',
-    Profile: 'Профиль',
+    Home: doctor ? tr('Сегодня') : demoMode ? tr('Привет, Иван') : tr('Мой кабинет'),
+    Visits: doctor ? tr('Расписание') : tr('Мои записи'),
+    Patients: tr('Пациенты'),
+    History: doctor ? tr('История приёмов') : tr('Медкарта'),
+    Profile: tr('Профиль'),
   };
 
   const handleLogout = () => {
@@ -62,12 +63,11 @@ export default function App() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar style="dark" />
 
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text accessibilityLiveRegion="polite" style={styles.headerEyebrow}>
-            {currentRole} · {demoMode ? 'Демо' : 'Тестовая МИС'}
+            {currentRole} · {demoMode ? tr('Демо') : 'MyDoc'}
           </Text>
           <Text numberOfLines={1} adjustsFontSizeToFit style={styles.headerTitle}>
             {titles[activeTab]}
@@ -75,7 +75,7 @@ export default function App() {
         </View>
 
         {demoMode && <Pressable accessibilityRole="button" accessibilityLabel={switchLabel}
-          accessibilityHint={doctor ? 'Открывает медкарту пациента' : 'Открывает расписание врача'} onPress={() => {
+          accessibilityHint={doctor ? tr('Открывает медкарту пациента') : tr('Открывает расписание врача')} onPress={() => {
           setRole(role === 'patient' ? 'doctor' : 'patient');
           setActiveTab(doctor ? 'History' : 'Visits');
         }} style={({ pressed }) => [styles.roleButton, pressed && styles.pressed]}>
@@ -84,7 +84,7 @@ export default function App() {
         </Pressable>}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Уведомления"
+          accessibilityLabel={tr("Уведомления")}
           onPress={() => router.push('/notifications')}
           style={({ pressed }) => [
             styles.notificationButton,
@@ -137,7 +137,7 @@ export default function App() {
                 <View style={styles.fabSlot}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Записаться на прием"
+                    accessibilityLabel={tr("Записаться на прием")}
                     onPress={() => router.replace('/appointment')}
                     style={({ pressed }) => [
                       styles.appointmentFab,
@@ -146,7 +146,7 @@ export default function App() {
                   >
                     <Plus
                       size={25}
-                      color={colors.surface}
+                      color={colors.onAccent}
                       strokeWidth={2.5}
                     />
                   </Pressable>
@@ -186,7 +186,7 @@ export default function App() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
@@ -263,7 +263,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 29,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.solid,
     borderWidth: 5,
     borderColor: colors.surface,
     alignItems: 'center',
@@ -289,4 +289,4 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.72,
   },
-});
+}));

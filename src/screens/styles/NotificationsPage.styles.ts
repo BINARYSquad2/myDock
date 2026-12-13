@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
-import { colors } from '../../theme';
+import { colors, themed } from '../../theme';
 
-export default StyleSheet.create({
+export default themed(() => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   header: {
     height: 76,
@@ -52,4 +52,4 @@ export default StyleSheet.create({
   featureTitle: { color: colors.text, fontSize: 14, fontWeight: '800' },
   featureSubtitle: { color: colors.muted, fontSize: 12, marginTop: 3 },
   pressed: { opacity: 0.72 },
-});
+}));

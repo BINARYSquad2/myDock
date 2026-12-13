@@ -1,4 +1,4 @@
-import { StatusBar } from 'expo-status-bar';
+import { tr } from '../i18n';
 import {
   Text,
   View,
@@ -24,23 +24,22 @@ export default function RoleSelectionPage({
 }: RoleSelectionPageProps) {
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
-      <StatusBar style="dark" />
       <ScrollView contentContainerStyle={styles.content}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Назад"
+          accessibilityLabel={tr("Назад")}
           onPress={onBack}
           style={styles.backButton}
         >
           <ArrowLeft size={22} color={colors.text} />
         </Pressable>
         <Text style={styles.title}>
-          {demoMode ? 'Выберите демо-профиль' : 'Кто входит в MyDoc?'}
+          {demoMode ? tr('Выберите демо-профиль') : tr('Кто входит в MyDoc?')}
         </Text>
         <Text style={styles.subtitle}>
           {demoMode
-            ? 'Выберите роль. Обе роли используют одни и те же тестовые записи на этом телефоне.'
-            : 'Выберите тестовую роль для входа по номеру телефона'}
+            ? tr('Выберите роль. Обе роли используют одни и те же тестовые записи на этом телефоне.')
+            : tr('Выберите тестовую роль для входа по номеру телефона')}
         </Text>
 
         <Pressable
@@ -53,12 +52,12 @@ export default function RoleSelectionPage({
           </View>
           <View style={styles.roleText}>
             <Text style={styles.roleTitle}>
-              {demoMode ? 'Демо пациента' : 'Войти как пациент'}
+              {demoMode ? tr('Демо пациента') : tr('Войти как пациент')}
             </Text>
             <Text style={styles.roleDescription}>
               {demoMode
-                ? 'Запишитесь на приём и откройте план лечения'
-                : 'Запись к врачу и доступ к медицинским документам'}
+                ? tr('Запишитесь на приём и откройте план лечения')
+                : tr('Запись к врачу и доступ к медицинским документам')}
             </Text>
           </View>
           <ArrowLeft size={18} color={colors.muted} style={styles.forwardArrow} />
@@ -74,12 +73,12 @@ export default function RoleSelectionPage({
           </View>
           <View style={styles.roleText}>
             <Text style={styles.roleTitle}>
-              {demoMode ? 'Демо врача' : 'Войти как врач'}
+              {demoMode ? tr('Демо врача') : tr('Войти как врач')}
             </Text>
             <Text style={styles.roleDescription}>
               {demoMode
-                ? 'Откройте расписание и заполните протокол'
-                : 'Журнал приёмов по датам и филиалам'}
+                ? tr('Откройте расписание и заполните протокол')
+                : tr('Журнал приёмов по датам и филиалам')}
             </Text>
           </View>
           <ArrowLeft size={18} color={colors.muted} style={styles.forwardArrow} />

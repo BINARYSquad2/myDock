@@ -1,3 +1,4 @@
+import { tr } from '../../i18n';
 import { isDemo } from '../../services/authService';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -15,7 +16,7 @@ import type {
   SlotDto,
 } from '../../types/booking';
 import type { ProfileVisit } from '../../types/profile';
-import { colors } from '../../theme';
+import { colors, themed } from '../../theme';
 import { getAlmatyDateIso, isPastAlmatySlot } from '../../utils/almatyTime';
 
 type Props = {
@@ -51,7 +52,7 @@ export default function RescheduleVisitScreen({ visit, onBack, onSaved }: Props)
       setSlots(availableSlots.filter((slot) => !isPastAlmatySlot(slot.date, slot.time)));
     }).catch((failure: unknown) => {
       if (requestId !== requestSequence.current) return;
-      setError(failure instanceof Error ? failure.message : 'Не удалось загрузить свободное время.');
+      setError(failure instanceof Error ? failure.message : tr('Не удалось загрузить свободное время.'));
     }).finally(() => {
       if (requestId === requestSequence.current) setLoading(false);
     });
@@ -71,10 +72,10 @@ export default function RescheduleVisitScreen({ visit, onBack, onSaved }: Props)
   };
 
   const dateOptions = [
-    { label: 'Завтра', value: getAlmatyDateIso(1) },
-    { label: 'Через 2 дня', value: getAlmatyDateIso(2) },
-    { label: 'Через 3 дня', value: getAlmatyDateIso(3) },
-    ...(!isDemo() ? Array.from({ length: 10 }, (_, i) => ({ label: 'Через ' + (i+4) + (i === 0 ? ' дня' : ' дней'), value: getAlmatyDateIso(i+4) })) : []),
+    { label: tr('Завтра'), value: getAlmatyDateIso(1) },
+    { label: tr('Через 2 дня'), value: getAlmatyDateIso(2) },
+    { label: tr('Через 3 дня'), value: getAlmatyDateIso(3) },
+    ...(!isDemo() ? Array.from({ length: 10 }, (_, i) => ({ label: tr('Через ') + (i+4) + (i === 0 ? tr(' дня') : tr(' дней')), value: getAlmatyDateIso(i+4) })) : []),
   ];
 
   const confirmReschedule = async () => {
@@ -88,7 +89,7 @@ export default function RescheduleVisitScreen({ visit, onBack, onSaved }: Props)
         if (isPastAlmatySlot(selectedSlot.date, selectedSlot.time) || !available.some(s => s.time === selectedSlot.time && s.date === selectedSlot.date)) {
           setSelectedSlot(null);
           setSlots(available.filter(s => !isPastAlmatySlot(s.date, s.time)));
-          throw new Error('Это окно уже недоступно. Выберите другое время.');
+          throw new Error(tr('Это окно уже недоступно. Выберите другое время.'));
         }
       }
       const updated = await getBookingService().rescheduleAppointment(
@@ -100,7 +101,7 @@ export default function RescheduleVisitScreen({ visit, onBack, onSaved }: Props)
       );
       onSaved(updated);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Не удалось перенести запись.');
+      setError(failure instanceof Error ? failure.message : tr('Не удалось перенести запись.'));
     } finally {
       setSubmitting(false);
     }
@@ -114,11 +115,11 @@ export default function RescheduleVisitScreen({ visit, onBack, onSaved }: Props)
           {visit.clinic} · {visit.doctor}
         </Text>
         <Text style={styles.summaryText}>
-          Текущая запись: {visit.date} · {visit.time}
+          {tr("Текущая запись:")} {visit.date} · {visit.time}
         </Text>
       </View>
 
-      <Text style={styles.sectionTitle}>Выберите новую дату</Text>
+      <Text style={styles.sectionTitle}>{tr("Выберите новую дату")}</Text>
       <ScrollView horizontal contentContainerStyle={styles.dateRow}>
         {dateOptions.map((option) => (
           <Pressable
@@ -148,15 +149,15 @@ export default function RescheduleVisitScreen({ visit, onBack, onSaved }: Props)
         ))}
       </ScrollView>
 
-      <Text style={styles.sectionTitle}>Свободное время</Text>
+      <Text style={styles.sectionTitle}>{tr("Свободное время")}</Text>
       {loading ? (
         <View style={styles.loading}>
           <ActivityIndicator color={colors.accent} />
-          <Text style={styles.secondaryText}>Загружаем свободные окна…</Text>
+          <Text style={styles.secondaryText}>{tr("Загружаем свободные окна…")}</Text>
         </View>
       ) : slots.length === 0 && !error ? (
         <View style={styles.empty}>
-          <Text style={styles.secondaryText}>На эту дату нет свободного времени.</Text>
+          <Text style={styles.secondaryText}>{tr("На эту дату нет свободного времени.")}</Text>
         </View>
       ) : (
         <ScrollView
@@ -179,7 +180,7 @@ export default function RescheduleVisitScreen({ visit, onBack, onSaved }: Props)
             >
               <Clock3
                 size={15}
-                color={selectedSlot?.id === slot.id ? colors.surface : colors.accent}
+                color={selectedSlot?.id === slot.id ? colors.onAccent : colors.accent}
               />
               <Text
                 style={[
@@ -202,7 +203,7 @@ export default function RescheduleVisitScreen({ visit, onBack, onSaved }: Props)
           disabled={submitting} onPress={onBack}
           style={styles.secondaryButton}
         >
-          <Text style={styles.secondaryButtonText}>Назад</Text>
+          <Text style={styles.secondaryButtonText}>{tr("Назад")}</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -215,7 +216,7 @@ export default function RescheduleVisitScreen({ visit, onBack, onSaved }: Props)
           ]}
         >
           <Text style={styles.primaryButtonText}>
-            {submitting ? 'Сохраняем…' : 'Подтвердить перенос'}
+            {submitting ? tr('Сохраняем…') : tr('Подтвердить перенос')}
           </Text>
         </Pressable>
       </View>
@@ -223,7 +224,7 @@ export default function RescheduleVisitScreen({ visit, onBack, onSaved }: Props)
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   container: { padding: 14 },
   summary: {
     borderRadius: 14,
@@ -267,9 +268,9 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 10,
   },
-  slotSelected: { backgroundColor: colors.accent, borderColor: colors.accent },
+  slotSelected: { backgroundColor: colors.solid, borderColor: colors.accent },
   slotText: { color: colors.accent, fontSize: 13, fontWeight: '700' },
-  slotTextSelected: { color: colors.surface },
+  slotTextSelected: { color: colors.onAccent },
   loading: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 10 },
   empty: { minHeight: 60, justifyContent: 'center' },
   secondaryText: { color: colors.muted, fontSize: 12 },
@@ -298,11 +299,11 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 46,
     borderRadius: 12,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.solid,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 10,
   },
-  primaryButtonText: { color: colors.surface, fontSize: 13, fontWeight: '800' },
+  primaryButtonText: { color: colors.onAccent, fontSize: 13, fontWeight: '800' },
   buttonDisabled: { opacity: 0.45 },
-});
+}));
