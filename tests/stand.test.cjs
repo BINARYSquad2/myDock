@@ -18,6 +18,7 @@ const { getBookingService } = require('../src/services/bookingService.ts');
 test('Expo Go local and tunnel origins share a fixed proxy path', () => {
   assert.equal(metroAddress('exp://192.168.1.5:8081'), 'http://192.168.1.5:8081/mydock-api');
   assert.equal(metroAddress('project.exp.direct:80'), 'https://project.exp.direct/mydock-api');
+  assert.equal(metroAddress('mydock.up.railway.app'), 'https://mydock.up.railway.app/mydock-api');
   assert.equal(metroAddress('exp://name@host'), '');
 });
 

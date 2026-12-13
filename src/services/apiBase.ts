@@ -4,7 +4,7 @@ export function metroAddress(hostUri?: string | null) {
   if (!hostUri) return '';
   const host = hostUri.replace(/^[a-z]+:\/\//i, '').split('/')[0];
   if (!/^[a-z0-9.-]+(:\d+)?$/i.test(host)) return '';
-  const tunnel = /\.exp\.direct(:\d+)?$/i.test(host) || /^(https|exps):/.test(hostUri);
+  const tunnel = /\.(?:exp\.direct|up\.railway\.app)(:\d+)?$/i.test(host) || /^(https|exps):/.test(hostUri);
   return (tunnel ? 'https://' + host.replace(/:80$/, '') : 'http://' + host) + '/mydock-api';
 }
 

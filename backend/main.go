@@ -577,9 +577,21 @@ func main() {
 		log.Fatal(err)
 	}
 
+	var handler http.Handler = serverHandler
+	if root := os.Getenv("MYDOCK_MOBILE_DIR"); root != "" {
+		port := os.Getenv("PORT")
+		if port == "" {
+			port = "8080"
+		}
+		listenAddr = ":" + port
+		handler, err = newMobileHost(serverHandler, root, os.Getenv("RAILWAY_PUBLIC_DOMAIN"))
+		if err != nil {
+			log.Fatal(err)
+		}
+	}
 	server := &http.Server{
 		Addr:              listenAddr,
-		Handler:           serverHandler,
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      35 * time.Second,
