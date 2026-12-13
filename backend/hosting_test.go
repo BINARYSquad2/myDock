@@ -80,7 +80,7 @@ func TestMobileHost(t *testing.T) {
 		}
 		t.Logf("%s bundle %d bytes", p, len(raw))
 	}
-	if !strings.Contains(call("/", "").Body.String(), "exps://"+host+"/") {
+	if !strings.Contains(call("/", "").Body.String(), expoPreviewURL) {
 		t.Error("missing launch link")
 	}
 	for path, status := range map[string]int{"/healthz": 200, "/api/patients": 404, "/mydock-api/patients": 404, "/mydock-api/mobile/exams": 401, "/mydock-api/branches": 401, "/backend/.env": 404, "/.env": 404} {

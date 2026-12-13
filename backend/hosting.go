@@ -10,6 +10,8 @@ import (
 	"strings"
 )
 
+const expoPreviewURL = "exp://u.expo.dev/6d6f1c95-5eff-499a-9c2f-c8fc264ee77d/group/0a1e3b20-725b-4d33-aadb-6b77a76822c0"
+
 var publicHost = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*\.up\.railway\.app$`)
 var appointmentPath = regexp.MustCompile(`^/appointments/[1-9][0-9]*$`)
 
@@ -101,7 +103,7 @@ func newMobileHost(api *apiServer, root, domain string) (http.Handler, error) {
 		w.Header().Set("Vary", "Expo-Platform, Accept")
 		if platform == "" && strings.Contains(r.Header.Get("Accept"), "text/html") {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			fmt.Fprintf(w, `<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MyDock</title><body style="font:18px system-ui;color:#102a43;margin:12vh auto;padding:24px;max-width:420px"><h1>MyDock</h1><p>Установите Expo Go с поддержкой SDK 58 на iPhone или Android и откройте приложение.</p><a style="display:block;padding:16px;background:#087af8;color:white;border-radius:16px;text-align:center;text-decoration:none" href="exps://%s/">Открыть в Expo Go</a><p>Тестовая МИС · используйте только тестовые аккаунты. Демо доступно без входа.</p></body></html>`, host)
+			fmt.Fprintf(w, `<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MyDock</title><body style="font:18px system-ui;color:#102a43;margin:12vh auto;padding:24px;max-width:420px"><h1>MyDock</h1><p>Установите Expo Go с поддержкой SDK 58 на iPhone или Android и откройте приложение.</p><a style="display:block;padding:16px;background:#087af8;color:white;border-radius:16px;text-align:center;text-decoration:none" href="%s">Открыть в Expo Go</a><p>Тестовая МИС · используйте только тестовые аккаунты. Демо доступно без входа.</p></body></html>`, expoPreviewURL)
 			return
 		}
 		if platform == "" {
