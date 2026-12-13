@@ -29,6 +29,9 @@ export default function HomePage({
   return (
     <ScrollView
       contentContainerStyle={styles.content}
+      scrollEnabled={false}
+      bounces={false}
+      overScrollMode="never"
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.heroCard}>

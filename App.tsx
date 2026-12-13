@@ -29,6 +29,7 @@ import VisitsPage from './src/screens/VisitsPage';
 import HistoryPage from './src/screens/HistoryPage';
 import ServicesPage from './src/screens/ServicesPage';
 import NotificationsPage from './src/screens/NotificationsPage';
+import DoctorCabinetPage from './src/screens/DoctorCabinetPage';
 
 import ProfileScreen from './src/screens/ProfileScreen';
 import { colors } from './src/theme';
@@ -62,7 +63,7 @@ function AppContent() {
   const [activeTab, setActiveTab] = useState<Tab>('Home');
   const [guestMode, setGuestMode] = useState(false);
 
-  const tabs: {
+  const patientTabs: {
     name: Tab;
     icon: typeof House;
   }[] = [
@@ -72,9 +73,19 @@ function AppContent() {
     { name: 'Profile', icon: UserRound },
   ];
 
+  const doctorTabs: {
+    name: Tab;
+    icon: typeof House;
+  }[] = [
+    { name: 'Home', icon: House },
+    { name: 'Visits', icon: CalendarDays },
+    { name: 'Profile', icon: UserRound },
+  ];
+
+  const tabs = role === 'doctor' ? doctorTabs : patientTabs;
   const tabLabels: Record<Tab, string> = {
     Home: 'Главная',
-    Visits: 'Записи',
+    Visits: role === 'doctor' ? 'Кабинет' : 'Записи',
     History: 'История',
     Profile: 'Профиль',
   };
@@ -166,7 +177,7 @@ function AppContent() {
             {activeTab === 'Home'
               ? 'Добрый день'
               : activeTab === 'Visits'
-                ? 'Мои записи'
+                ? (role === 'doctor' ? 'Кабинет врача' : 'Мои записи')
                 : activeTab === 'History'
                   ? 'Медицинская карта'
                   : 'Профиль'}
@@ -198,7 +209,11 @@ function AppContent() {
         )}
 
         {activeTab === 'Visits' && (
-          <VisitsPage onBookAppointment={() => setPage('appointment')} />
+          role === 'doctor' ? (
+            <DoctorCabinetPage />
+          ) : (
+            <VisitsPage onBookAppointment={() => setPage('appointment')} />
+          )
         )}
 
         {activeTab === 'History' && <HistoryPage />}
@@ -219,7 +234,7 @@ function AppContent() {
 
           return (
             <React.Fragment key={name}>
-              {index === 2 && (
+              {role === 'patient' && index === 2 ? (
                 <View style={styles.fabSlot}>
                   <Pressable
                     accessibilityRole="button"
@@ -237,7 +252,7 @@ function AppContent() {
                     />
                   </Pressable>
                 </View>
-              )}
+              ) : null}
 
               <Pressable
                 accessibilityRole="button"

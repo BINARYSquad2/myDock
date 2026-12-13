@@ -69,7 +69,13 @@ export default function ServicesPage({ onBack }: ServicesPageProps) {
         ) : null}
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        scrollEnabled={false}
+        bounces={false}
+        overScrollMode="never"
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.featureBanner}>
           <View style={styles.bannerIcon}>
             <Stethoscope size={27} color={colors.surface} />

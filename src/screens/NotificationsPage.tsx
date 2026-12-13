@@ -19,7 +19,13 @@ export default function NotificationsPage({ onBack }: NotificationsPageProps) {
         <View style={styles.headerSpacer} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        scrollEnabled={false}
+        bounces={false}
+        overScrollMode="never"
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.noticeCard}>
           <View style={[styles.noticeIcon, styles.noticeIconBlue]}>
             <Bell size={21} color={colors.accent} />
