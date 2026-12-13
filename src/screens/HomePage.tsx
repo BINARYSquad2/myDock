@@ -103,6 +103,6 @@ export default function HomePage({ demoMode, onBookAppointment, onOpenVisits, on
           <Icon color={colors.accent} size={20}/><Text style={[styles.title, styles.grow]}>{title}</Text><ChevronRight color={colors.muted} size={18}/>
         </Pressable>)}
     </View>
-    {demoMode && <Text style={styles.hint}>Демо на этом устройстве. Нажмите «Я врач», чтобы увидеть запись в расписании.</Text>}
+    {demoMode && <Text style={styles.hint}>Демо на этом устройстве. Нажмите «В режим врача», чтобы увидеть запись в расписании.</Text>}
   </ScrollView>;
 }

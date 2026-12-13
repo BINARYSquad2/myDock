@@ -3,7 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, Redirect, useLocalSearchParams } from 'expo-router';
-import { Bell, Users, History, CalendarDays, ClipboardPlus, House, Plus, UserRound } from 'lucide-react-native';
+import { ArrowLeftRight, Bell, Users, History, CalendarDays, ClipboardPlus, House, Plus, UserRound } from 'lucide-react-native';
 import { Session } from './src/navigation/session';
 import { clearDirectory } from './src/services/bookingService';
 import { clearVisitCache } from './src/services/appointmentStore';
@@ -25,6 +25,8 @@ export default function App() {
   if (!role) return <Redirect href="/" />;
   const demoMode = isDemo();
   const doctor = role === 'doctor';
+  const currentRole = doctor ? 'Вы — врач' : 'Вы — пациент';
+  const switchLabel = doctor ? 'В режим пациента' : 'В режим врача';
   const tabs: { name: Tab; icon: typeof House; label: string }[] = doctor
     ? [
         ...(demoMode ? [{ name: 'Home' as const, icon: House, label: 'Сегодня' }] : []),
@@ -64,17 +66,21 @@ export default function App() {
 
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerEyebrow}>{demoMode ? 'MyDoc · Демо' : 'MyDoc · Тестовая МИС'}</Text>
+          <Text accessibilityLiveRegion="polite" style={styles.headerEyebrow}>
+            {currentRole} · {demoMode ? 'Демо' : 'Тестовая МИС'}
+          </Text>
           <Text numberOfLines={1} adjustsFontSizeToFit style={styles.headerTitle}>
             {titles[activeTab]}
           </Text>
         </View>
 
-        {demoMode && <Pressable accessibilityRole="button" onPress={() => {
+        {demoMode && <Pressable accessibilityRole="button" accessibilityLabel={switchLabel}
+          accessibilityHint={doctor ? 'Открывает медкарту пациента' : 'Открывает расписание врача'} onPress={() => {
           setRole(role === 'patient' ? 'doctor' : 'patient');
           setActiveTab(doctor ? 'History' : 'Visits');
         }} style={({ pressed }) => [styles.roleButton, pressed && styles.pressed]}>
-          <Text style={styles.headerEyebrow}>{role === 'patient' ? 'Я врач' : 'Я пациент'}</Text>
+          <ArrowLeftRight size={15} color={colors.accent} />
+          <Text style={styles.switchText}>{switchLabel}</Text>
         </Pressable>}
         <Pressable
           accessibilityRole="button"
@@ -187,6 +193,7 @@ const styles = StyleSheet.create({
   },
   header: {
     minHeight: 72,
+    paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'space-between',
     flexDirection: 'row',
@@ -207,8 +214,12 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   roleButton: {
-    minHeight: 44, paddingHorizontal: 13, borderRadius: 16, backgroundColor: colors.accentTint,
-    marginRight: 10, justifyContent: 'center',
+    minHeight: 44, maxWidth: '46%', paddingHorizontal: 10, paddingVertical: 6,
+    borderRadius: 16, backgroundColor: colors.accentTint,
+    marginHorizontal: 6, flexDirection: 'row', alignItems: 'center', gap: 6,
+  },
+  switchText: {
+    flexShrink: 1, fontSize: 12, fontWeight: '700', color: colors.text,
   },
   notificationButton: {
     position: 'relative',
