@@ -14,10 +14,17 @@ Create `backend/.env` with the server configuration:
 MYDOC_API_TOKEN=your-MY-DOC-token
 BACKEND_API_KEY=your-random-backend-key
 LISTEN_ADDR=:8080
+APP_ENV=development
+AUTH_MODE=local
+GREEN_API_URL=https://your-green-api-host
+GREEN_API_INSTANCE_ID=your-instance-id
+GREEN_API_TOKEN=your-instance-token
 ```
 
 Keep this file private and out of version control. Existing environment
 variables take precedence over values loaded from `.env`.
+`GREEN_API_*` values are optional for password-based local testing, but required
+for the doctor WhatsApp OTP flow.
 
 ```sh
 cd backend
@@ -30,7 +37,8 @@ do not embed it in the public Expo application. For a public deployment, put the
 API behind user authentication or an authenticated gateway rather than relying
 on a shared mobile-app key.
 
-Every `/api/...` request requires `X-API-Key: <BACKEND_API_KEY>`, except the
+Every protected `/api/...` request requires either `X-API-Key: <BACKEND_API_KEY>` or
+the raw session token in `Authorization`, except the
 public registration routes: `GET /api/branches`, `GET /api/countries`,
 `GET /api/patientsources`, `GET /api/patients?iin=<12 digits>`, and
 `POST /api/patients`. The public patient lookup requires an exact IIN, forces
@@ -47,11 +55,26 @@ deployments, configure rate limiting at the trusted edge as well, especially
 when the backend is behind a reverse proxy.
 
 The mobile app deliberately does not send `X-API-Key`: embedding this shared
-secret in an Expo bundle would expose it. MY-DOC API v1.1 does not document
-user login, session, or password-recovery endpoints, so authenticated mobile
-booking and profile access remain unavailable until MY-DOC provides that
-contract or an authenticated gateway is deployed. Do not put either server
-secret in an `EXPO_PUBLIC_*` variable.
+secret in an Expo bundle would expose it. The optional `/api/auth/...` routes
+are a **development-only stub**, not production authentication. Enable them
+only with both `APP_ENV=development` and `AUTH_MODE=local`; startup fails if
+local auth is selected in another environment. The stub accepts any non-empty
+password for a valid phone number and role. It does not create accounts,
+persist sessions, authorize MY-DOC requests, or implement password recovery.
+Do not enable it in a deployed backend.
+
+The doctor OTP routes send a six-digit code through Green API. Challenges exist
+only in memory, expire after five minutes, and are single-use with a five-attempt
+limit. Configure `GREEN_API_URL`, `GREEN_API_INSTANCE_ID`, and `GREEN_API_TOKEN`
+only on the backend; the token is part of the Green API URL path and is never
+included in application responses or error logs. A successful Green API
+response means the message was accepted for sending, not that WhatsApp delivery
+is confirmed.
+
+Set the mobile app's non-secret backend URL to the API base, for example
+`EXPO_PUBLIC_API_URL=http://<computer-LAN-IP>:8080/api` when testing from a
+physical device. `localhost` on a phone refers to the phone itself.
+Do not put either server secret in an `EXPO_PUBLIC_*` variable.
 
 For UI-only testing, set `EXPO_PUBLIC_ENABLE_DEMO_PROFILE=true` in the Expo
 environment. This enables clearly labelled synthetic patient and doctor

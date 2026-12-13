@@ -5,11 +5,15 @@ import {
   BranchDto,
   CountryDto,
   CreateAppointmentInputDto,
+  JournalRecordDto,
+  JournalLogDto,
   PatientSourceDto,
   ServiceDto,
   SlotDto,
   StaffDto,
+  WorktimeDto,
 } from '../types/booking';
+import { getAuthToken } from './authService';
 
 const API_BASE_URL = (
   process.env.EXPO_PUBLIC_API_URL ||
@@ -50,7 +54,12 @@ function requiredString(
 }
 
 function requiredNumber(value: unknown, field: string): number {
-  const parsed = typeof value === 'number' ? value : Number.NaN;
+  const parsed =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && value.trim()
+        ? Number(value)
+        : Number.NaN;
   if (!Number.isFinite(parsed)) {
     throw new BookingApiError(
       'API_CONTRACT',
@@ -85,7 +94,7 @@ function apiErrorCode(status: number, message: string): BookingApiError['code'] 
 
 function userFacingError(code: BookingApiError['code'], message: string): string {
   if (code === 'UNAUTHORIZED') {
-    return 'Доступ к MyDoc не авторизован. Нужна пользовательская сессия; общий ключ не хранится в приложении.';
+    return 'Сессия недействительна или истекла. Войдите снова.';
   }
   if (code === 'API_UNAVAILABLE' && /upstream_request_failed|bad gateway/i.test(message)) {
     return 'MyDoc API временно недоступен. Попробуйте позже.';
@@ -117,6 +126,7 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
     );
   }
 
+  const authToken = getAuthToken();
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
@@ -124,6 +134,7 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
+        ...(authToken ? { Authorization: authToken } : {}),
         ...init?.headers,
       },
     });
@@ -191,6 +202,9 @@ function toServices(payload: unknown): ServiceDto[] {
     return {
       id: requiredString(value.id, 'services[].id', true),
       branchId: requiredString(value.branch_id, 'services[].branch_id', true),
+      categoryId: typeof value.cat_id === 'number' || typeof value.cat_id === 'string'
+        ? String(value.cat_id)
+        : '',
       title: requiredString(value.name, 'services[].name'),
       priceKzt: requiredNumber(value.cost, 'services[].cost'),
       durationMin: Math.ceil(durationSeconds / 60),
@@ -202,7 +216,7 @@ function toServices(payload: unknown): ServiceDto[] {
 function toStaff(
   payload: unknown,
   branchId: string,
-  serviceId: string
+  serviceId = ''
 ): StaffDto[] {
   return requiredArray(payload, 'Data').map((item) => {
     const value = asObject(item, 'bookingstaff[]');
@@ -336,6 +350,129 @@ function toAppointment(
   };
 }
 
+function toWorktime(payload: unknown): WorktimeDto[] {
+  return requiredArray(payload, 'Data').map((item, index) => {
+    const value = asObject(item, `worktime[${index}]`);
+    return {
+      id: requiredString(value.id, `worktime[${index}].id`, true),
+      branchId: requiredString(value.branch_id, `worktime[${index}].branch_id`, true),
+      day: requiredNumber(value.day, `worktime[${index}].day`),
+      docId: requiredString(value.doc_id, `worktime[${index}].doc_id`, true),
+      timeFrom: requiredNumber(value.time_from, `worktime[${index}].time_from`),
+      timeTo: requiredNumber(value.time_to, `worktime[${index}].time_to`),
+      userId: requiredString(value.user_id, `worktime[${index}].user_id`, true),
+      dateAdded: requiredNumber(value.date_added, `worktime[${index}].date_added`),
+      isStaff: Number(value.is_staff) === 1,
+    };
+  });
+}
+
+function toJournal(payload: unknown): JournalRecordDto[] {
+  return requiredArray(payload, 'Data').map((item, index) => {
+    const value = asObject(item, `journal[${index}]`);
+    const rawDetails = requiredArray(value.details, `journal[${index}].details`);
+    const details = rawDetails.map((detail, detailIndex) => {
+      const detailValue = asObject(detail, `journal[${index}].details[${detailIndex}]`);
+      const detailStatus: 0 | 1 =
+        Number(detailValue.detail_status) === 0 ? 0 : 1;
+      return {
+        detailId: requiredString(
+          detailValue.detail_id,
+          `journal[${index}].details[${detailIndex}].detail_id`,
+          true
+        ),
+        serviceId: requiredString(
+          detailValue.service_id,
+          `journal[${index}].details[${detailIndex}].service_id`,
+          true
+        ),
+        cost: requiredNumber(detailValue.cost, `journal[${index}].details[${detailIndex}].cost`),
+        serviceCost: requiredNumber(
+          detailValue.serv_cost,
+          `journal[${index}].details[${detailIndex}].serv_cost`
+        ),
+        salaryValue: requiredNumber(
+          detailValue.sal_value,
+          `journal[${index}].details[${detailIndex}].sal_value`
+        ),
+        durationSeconds: requiredNumber(
+          detailValue.duration,
+          `journal[${index}].details[${detailIndex}].duration`
+        ),
+        detailStatus,
+      };
+    });
+    const recordStatus = Number(value.rec_status) === 0 ? 0 : 1;
+    return {
+      id: requiredString(value.id, `journal[${index}].id`, true),
+      patientId: requiredString(value.patient_id, `journal[${index}].patient_id`, true),
+      dateAdded: requiredNumber(value.dateadd, `journal[${index}].dateadd`),
+      day: requiredNumber(value.day, `journal[${index}].day`),
+      timeFrom: requiredNumber(value.timefrom, `journal[${index}].timefrom`),
+      timeTo: requiredNumber(value.timeto, `journal[${index}].timeto`),
+      sendNotice: Number(value.send_notice) === 1,
+      comment: typeof value.comment === 'string' ? value.comment : '',
+      masterId: requiredString(value.master_id, `journal[${index}].master_id`, true),
+      status: requiredNumber(value.status, `journal[${index}].status`),
+      recordStatus,
+      token: typeof value.token === 'string' ? value.token : '',
+      branchId: requiredString(value.branch_id, `journal[${index}].branch_id`, true),
+      source: requiredNumber(value.reg_from ?? value['reg_from '], `journal[${index}].reg_from`),
+      lastUpdateTime:
+        typeof value.last_update_time === 'string' ? value.last_update_time : '',
+      details,
+    };
+  });
+}
+
+function toJournalLog(payload: unknown): JournalLogDto[] {
+  return requiredArray(payload, 'Data').map((item, index) => {
+    const value = asObject(item, `journaldatalog[${index}]`);
+    const operationType = Number(value.operation_type);
+    if (operationType !== 14 && operationType !== 15 && operationType !== 16) {
+      throw new BookingApiError(
+        'API_CONTRACT',
+        `journaldatalog[${index}] содержит неизвестный тип операции.`
+      );
+    }
+    const rawData = requiredArray(value.data, `journaldatalog[${index}].data`);
+    const data = rawData.map((entry, dataIndex) => {
+      const dataValue = asObject(entry, `journaldatalog[${index}].data[${dataIndex}]`);
+      return {
+        patientId: requiredNumber(dataValue.v1, `journaldatalog.data.v1`),
+        day: requiredNumber(dataValue.v2, `journaldatalog.data.v2`),
+        timeFrom: requiredNumber(dataValue.v3, `journaldatalog.data.v3`),
+        timeTo: requiredNumber(dataValue.v4, `journaldatalog.data.v4`),
+        durationSeconds: requiredNumber(dataValue.v5, `journaldatalog.data.v5`),
+        comment: typeof dataValue.v6 === 'string' ? dataValue.v6 : '',
+        color: typeof dataValue.v7 === 'string' ? dataValue.v7 : '',
+        masterId: requiredNumber(dataValue.v8, `journaldatalog.data.v8`),
+        status: requiredNumber(dataValue.v9, `journaldatalog.data.v9`),
+        sendNotice: requiredNumber(dataValue.v10, `journaldatalog.data.v10`),
+        legalRepresentative:
+          typeof dataValue.v11 === 'string' ? dataValue.v11 : '',
+        source: requiredNumber(dataValue.v12, `journaldatalog.data.v12`),
+      };
+    });
+    return {
+      id: requiredString(value.id, `journaldatalog[${index}].id`, true),
+      journalId: requiredString(value.jr_id, `journaldatalog[${index}].jr_id`, true),
+      authorId: requiredString(value.author_id, `journaldatalog[${index}].author_id`, true),
+      operationType,
+      operationDate: requiredNumber(
+        value.operation_date,
+        `journaldatalog[${index}].operation_date`
+      ),
+      branchId: requiredString(
+        value.branch_id,
+        `journaldatalog[${index}].branch_id`,
+        true
+      ),
+      data,
+    };
+  });
+}
+
 function toApiId(value: string, field: string): number {
   const id = Number(value);
   if (!Number.isInteger(id) || id <= 0) {
@@ -369,11 +506,12 @@ export class ApiBookingService implements BookingService {
     return toServices(await request(`/bookingservices?${query}`));
   }
 
-  async getStaff(branchId: string, serviceId: string): Promise<StaffDto[]> {
-    const query = [
-      `branch_id=${encodeURIComponent(branchId)}`,
-      `service_ids=${encodeURIComponent(serviceId)}`,
-    ].join('&');
+  async getStaff(branchId: string, serviceId?: string): Promise<StaffDto[]> {
+    const params = [`branch_id=${encodeURIComponent(branchId)}`];
+    if (serviceId) {
+      params.push(`service_ids=${encodeURIComponent(serviceId)}`);
+    }
+    const query = params.join('&');
     return toStaff(await request(`/bookingstaff?${query}`), branchId, serviceId);
   }
 
@@ -403,6 +541,55 @@ export class ApiBookingService implements BookingService {
       date,
       durationSeconds
     );
+  }
+
+  async getWorktime(params: {
+    branchId: string;
+    userId: string;
+    day: number;
+  }): Promise<WorktimeDto[]> {
+    const query = [
+      `branch_id=${encodeURIComponent(params.branchId)}`,
+      `user_id=${encodeURIComponent(params.userId)}`,
+      `day=${encodeURIComponent(String(params.day))}`,
+      'limit=100',
+    ].join('&');
+    return toWorktime(await request(`/worktime?${query}`));
+  }
+
+  async getJournal(params: {
+    branchId: string;
+    masterId: string;
+    day: string;
+  }): Promise<JournalRecordDto[]> {
+    const query = [
+      `branch_id=${encodeURIComponent(params.branchId)}`,
+      `master_id=${encodeURIComponent(params.masterId)}`,
+      `day=${encodeURIComponent(params.day)}`,
+      `rec_status=1`,
+      'limit=100',
+    ].join('&');
+    return toJournal(await request(`/journal?${query}`));
+  }
+
+  async getJournalLog(params: {
+    branchId: string;
+    authorId?: string;
+    journalId?: string;
+    operationDateFrom: number;
+  }): Promise<JournalLogDto[]> {
+    const query = [
+      `branch_id=${encodeURIComponent(params.branchId)}`,
+      `operation_date_from=${encodeURIComponent(String(params.operationDateFrom))}`,
+      'limit=100',
+    ];
+    if (params.authorId) {
+      query.push(`author_id=${encodeURIComponent(params.authorId)}`);
+    }
+    if (params.journalId) {
+      query.push(`jr_id=${encodeURIComponent(params.journalId)}`);
+    }
+    return toJournalLog(await request(`/journaldatalog?${query.join('&')}`));
   }
 
   async createAppointment(
@@ -460,9 +647,20 @@ export class ApiBookingService implements BookingService {
     return toAppointment(payload, { id: appointmentId, status: 'RESCHEDULED' });
   }
 
-  async cancelAppointment(appointmentId: string): Promise<AppointmentRecordDto> {
+  async cancelAppointment(
+    appointmentId: string,
+    branchId?: string,
+    callingReason?: string,
+    comment?: string
+  ): Promise<AppointmentRecordDto> {
+    const query = [
+      branchId ? `branch_id=${encodeURIComponent(branchId)}` : '',
+      callingReason ? `calling_res=${encodeURIComponent(callingReason)}` : '',
+      comment ? `comment=${encodeURIComponent(comment)}` : '',
+    ].filter(Boolean).join('&');
+    const path = `/appointments/${encodeURIComponent(appointmentId)}${query ? `?${query}` : ''}`;
     const payload = await request(
-      `/appointments/${encodeURIComponent(appointmentId)}`,
+      path,
       { method: 'DELETE' }
     );
     return toAppointment(payload, { id: appointmentId, status: 'CANCELLED' });

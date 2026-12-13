@@ -32,6 +32,8 @@ import NotificationsPage from './src/screens/NotificationsPage';
 
 import ProfileScreen from './src/screens/ProfileScreen';
 import { colors } from './src/theme';
+import type { AuthSession } from './src/services/authService';
+import { clearAuthSession } from './src/services/authService';
 
 type Tab = 'Home' | 'Visits' | 'History' | 'Profile';
 
@@ -65,12 +67,14 @@ function AppContent() {
   const tabs: {
     name: Tab;
     icon: typeof House;
-  }[] = [
-    { name: 'Home', icon: House },
-    { name: 'Visits', icon: CalendarDays },
-    { name: 'History', icon: ClipboardPlus },
-    { name: 'Profile', icon: UserRound },
-  ];
+  }[] = role === 'doctor'
+    ? [{ name: 'Profile', icon: UserRound }]
+    : [
+      { name: 'Home', icon: House },
+      { name: 'Visits', icon: CalendarDays },
+      { name: 'History', icon: ClipboardPlus },
+      { name: 'Profile', icon: UserRound },
+    ];
 
   const tabLabels: Record<Tab, string> = {
     Home: 'Главная',
@@ -80,8 +84,10 @@ function AppContent() {
   };
 
   const handleLogout = () => {
+    clearAuthSession();
     setGuestMode(false);
     setActiveTab('Home');
+    setRole('patient');
     setPage('welcome');
   };
 
@@ -126,7 +132,12 @@ function AppContent() {
       <LoginPage
         role={role}
         onBack={() => setPage('roleSelection')}
-        onSuccess={() => setPage('home')}
+        onSuccess={(session: AuthSession) => {
+          setGuestMode(session.localStub);
+          setRole(session.user.role);
+          setActiveTab(session.user.role === 'doctor' ? 'Profile' : 'Home');
+          setPage('home');
+        }}
         onRegister={() => {
           setRegistrationReturnPage('login');
           setPage('patientRegistration');
@@ -190,6 +201,7 @@ function AppContent() {
       <View style={styles.screenContent}>
         {activeTab === 'Home' && (
           <HomePage
+            demoMode={demoMode || guestMode}
             onBookAppointment={() => setPage('appointment')}
             onOpenVisits={() => setActiveTab('Visits')}
             onOpenHistory={() => setActiveTab('History')}

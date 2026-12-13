@@ -10,17 +10,24 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft } from 'lucide-react-native';
 import { colors } from '../theme';
+import {
+  loginWithPassword,
+  requestDoctorOTP,
+  verifyDoctorOTP,
+} from '../services/authService';
+import type { AuthSession } from '../services/authService';
 import type { Role } from './types';
 import styles from './styles/LoginPage.styles';
 
 type LoginPageProps = {
   role: Role;
   onBack: () => void;
-  onSuccess: () => void;
+  onSuccess: (session: AuthSession) => void;
   onRegister: () => void;
 };
 
 type LoginMode = 'login' | 'recovery';
+type DoctorLoginMethod = 'password' | 'otp';
 
 export default function LoginPage({
   role,
@@ -35,39 +42,84 @@ export default function LoginPage({
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [notice, setNotice] = useState('');
+  const [doctorLoginMethod, setDoctorLoginMethod] =
+    useState<DoctorLoginMethod>('password');
+  const [otpChallengeId, setOtpChallengeId] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const changeMode = (nextMode: LoginMode) => {
     setMode(nextMode);
     setNotice('');
   };
 
-  const submitLogin = () => {
-    if (phone.replace(/\D/g, '').length !== 11) {
+  const validPhone = () => {
+    const digits = phone.replace(/\D/g, '');
+    if (digits.length < 10 || digits.length > 15) {
       setNotice('Введите номер WhatsApp с кодом страны.');
+      return false;
+    }
+    return true;
+  };
+
+  const submitLogin = async () => {
+    if (!validPhone()) {
       return;
     }
-    if (!password) {
+    if (role === 'doctor' && doctorLoginMethod === 'otp') {
+      if (!otpChallengeId) {
+        setNotice('Сначала запросите код для входа.');
+        return;
+      }
+      if (!/^\d{6}$/.test(code)) {
+        setNotice('Введите 6-значный код.');
+        return;
+      }
+    } else if (!password) {
       setNotice('Введите пароль.');
       return;
     }
-    setNotice(
-      'Вход отключён: MyDoc API 1.1 не предоставляет endpoint авторизации пользователя. Доступ не открыт.',
-    );
+
+    setIsSubmitting(true);
+    setNotice('');
+    try {
+      const session = role === 'doctor' && doctorLoginMethod === 'otp'
+        ? await verifyDoctorOTP(otpChallengeId, code)
+        : await loginWithPassword(phone, password, role);
+      onSuccess(session);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Не удалось войти.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const sendDoctorOTP = async () => {
+    if (!validPhone()) {
+      return;
+    }
+    setIsSubmitting(true);
+    setNotice('');
+    try {
+      const challenge = await requestDoctorOTP(phone);
+      setOtpChallengeId(challenge.challengeId);
+      setCode('');
+      setNotice('Код отправлен в WhatsApp. Он действует 5 минут.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Не удалось отправить код.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const requestRecoveryCode = () => {
-    if (phone.replace(/\D/g, '').length !== 11) {
-      setNotice('Введите номер телефона из 11 цифр с кодом страны.');
+    if (!validPhone()) {
       return;
     }
-    setNotice(
-      'Отправка кода недоступна: API восстановления пароля ещё не подключён.',
-    );
+    setNotice('Сброс пароля пока недоступен в локальном режиме входа.');
   };
 
   const submitRecovery = () => {
-    if (phone.replace(/\D/g, '').length !== 11) {
-      setNotice('Введите номер телефона из 11 цифр с кодом страны.');
+    if (!validPhone()) {
       return;
     }
     if (!/^\d{6}$/.test(code)) {
@@ -82,7 +134,7 @@ export default function LoginPage({
       setNotice('Пароли не совпадают.');
       return;
     }
-    setNotice('Восстановление недоступно: API MyDoc ещё не подключён.');
+    setNotice('Сброс пароля пока недоступен в локальном режиме входа.');
   };
 
   const isRecovery = mode === 'recovery';
@@ -210,7 +262,7 @@ export default function LoginPage({
               accessibilityLabel="Номер телефона WhatsApp"
               autoComplete="tel"
               keyboardType="phone-pad"
-              maxLength={16}
+              maxLength={24}
               onChangeText={(value) => {
                 setPhone(value);
                 setNotice('');
@@ -222,32 +274,134 @@ export default function LoginPage({
               value={phone}
             />
 
-            <Text style={styles.inputLabel}>Пароль</Text>
-            <TextInput
-              accessibilityLabel="Пароль"
-              autoCapitalize="none"
-              onChangeText={(value) => {
-                setPassword(value);
-                setNotice('');
-              }}
-              placeholder="Введите пароль"
-              placeholderTextColor={colors.muted}
-              secureTextEntry
-              style={styles.textInput}
-              textContentType="password"
-              value={password}
-            />
+            {role === 'doctor' ? (
+              <View style={styles.loginMethod}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: doctorLoginMethod === 'password' }}
+                  onPress={() => {
+                    setDoctorLoginMethod('password');
+                    setOtpChallengeId('');
+                    setNotice('');
+                  }}
+                  style={[
+                    styles.loginMethodButton,
+                    doctorLoginMethod === 'password' && styles.loginMethodActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.loginMethodText,
+                      doctorLoginMethod === 'password' && styles.loginMethodTextActive,
+                    ]}
+                  >
+                    Пароль
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: doctorLoginMethod === 'otp' }}
+                  onPress={() => {
+                    setDoctorLoginMethod('otp');
+                    setOtpChallengeId('');
+                    setNotice('');
+                  }}
+                  style={[
+                    styles.loginMethodButton,
+                    doctorLoginMethod === 'otp' && styles.loginMethodActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.loginMethodText,
+                      doctorLoginMethod === 'otp' && styles.loginMethodTextActive,
+                    ]}
+                  >
+                    Код WhatsApp
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
 
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => changeMode('recovery')}
-              style={({ pressed }) => [
-                styles.forgotPassword,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.forgotPasswordText}>Забыли пароль?</Text>
-            </Pressable>
+            {role === 'doctor' && doctorLoginMethod === 'otp' ? (
+              <>
+                {otpChallengeId ? (
+                  <>
+                    <Text style={styles.inputLabel}>Код из WhatsApp</Text>
+                    <TextInput
+                      accessibilityLabel="6-значный код из WhatsApp"
+                      autoComplete="one-time-code"
+                      keyboardType="number-pad"
+                      maxLength={6}
+                      onChangeText={(value) => {
+                        setCode(value.replace(/\D/g, '').slice(0, 6));
+                        setNotice('');
+                      }}
+                      placeholder="Введите 6 цифр"
+                      placeholderTextColor={colors.muted}
+                      style={styles.textInput}
+                      textContentType="oneTimeCode"
+                      value={code}
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={isSubmitting}
+                      onPress={sendDoctorOTP}
+                      style={({ pressed }) => [
+                        styles.secondaryAction,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={styles.secondaryActionText}>Отправить код повторно</Text>
+                    </Pressable>
+                  </>
+                ) : (
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={isSubmitting}
+                    onPress={sendDoctorOTP}
+                    style={({ pressed }) => [
+                      styles.secondaryAction,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.secondaryActionText}>
+                      Отправить код в WhatsApp
+                    </Text>
+                  </Pressable>
+                )}
+              </>
+            ) : (
+              <>
+                <Text style={styles.inputLabel}>Пароль</Text>
+                <TextInput
+                  accessibilityLabel="Пароль"
+                  autoCapitalize="none"
+                  onChangeText={(value) => {
+                    setPassword(value);
+                    setNotice('');
+                  }}
+                  placeholder="Введите пароль"
+                  placeholderTextColor={colors.muted}
+                  secureTextEntry
+                  style={styles.textInput}
+                  textContentType="password"
+                  value={password}
+                />
+                {role === 'patient' ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => changeMode('recovery')}
+                    style={({ pressed }) => [
+                      styles.forgotPassword,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.forgotPasswordText}>Забыли пароль?</Text>
+                  </Pressable>
+                ) : null}
+              </>
+            )}
           </View>
         )}
 
@@ -259,18 +413,24 @@ export default function LoginPage({
 
         <Pressable
           accessibilityRole="button"
+          disabled={isSubmitting}
           onPress={isRecovery ? submitRecovery : submitLogin}
           style={({ pressed }) => [
             styles.primaryButton,
+            isSubmitting && styles.disabledButton,
             pressed && styles.pressed,
           ]}
         >
           <Text style={styles.primaryButtonText}>
-            {isRecovery ? 'Сохранить новый пароль' : 'Войти'}
+            {isRecovery
+              ? 'Сохранить новый пароль'
+              : role === 'doctor' && doctorLoginMethod === 'otp'
+                ? 'Подтвердить код'
+                : 'Войти'}
           </Text>
         </Pressable>
 
-        {!isRecovery && (
+        {!isRecovery && role === 'patient' && (
           <Pressable
             accessibilityRole="button"
             onPress={onRegister}

@@ -7,6 +7,7 @@ export interface BranchDto {
 export interface ServiceDto {
   id: string;
   branchId: string;
+  categoryId: string;
   title: string;
   priceKzt: number;
   durationMin: number;
@@ -73,6 +74,72 @@ export interface AppointmentRecordDto {
   status: 'CONFIRMED' | 'RESCHEDULED' | 'CANCELLED';
 }
 
+export interface WorktimeDto {
+  id: string;
+  branchId: string;
+  day: number;
+  docId: string;
+  timeFrom: number;
+  timeTo: number;
+  userId: string;
+  dateAdded: number;
+  isStaff: boolean;
+}
+
+export interface JournalDetailDto {
+  detailId: string;
+  serviceId: string;
+  cost: number;
+  serviceCost: number;
+  salaryValue: number;
+  durationSeconds: number;
+  detailStatus: 1 | 0;
+}
+
+export interface JournalRecordDto {
+  id: string;
+  patientId: string;
+  dateAdded: number;
+  day: number;
+  timeFrom: number;
+  timeTo: number;
+  sendNotice: boolean;
+  comment: string;
+  masterId: string;
+  status: number;
+  recordStatus: 1 | 0;
+  token: string;
+  branchId: string;
+  source: number;
+  lastUpdateTime: string;
+  details: JournalDetailDto[];
+}
+
+export interface JournalDataDto {
+  patientId: number;
+  day: number;
+  timeFrom: number;
+  timeTo: number;
+  durationSeconds: number;
+  comment: string;
+  color: string;
+  masterId: number;
+  status: number;
+  sendNotice: number;
+  legalRepresentative: string;
+  source: number;
+}
+
+export interface JournalLogDto {
+  id: string;
+  journalId: string;
+  authorId: string;
+  operationType: 14 | 15 | 16;
+  operationDate: number;
+  branchId: string;
+  data: JournalDataDto[];
+}
+
 export type BookingErrorCode =
   | 'SLOT_TAKEN'
   | 'UNAUTHORIZED'
@@ -94,10 +161,26 @@ export class BookingApiError extends Error {
 export interface BookingService {
   getBranches(): Promise<BranchDto[]>;
   getServices(branchId: string): Promise<ServiceDto[]>;
-  getStaff(branchId: string, serviceId: string): Promise<StaffDto[]>;
+  getStaff(branchId: string, serviceId?: string): Promise<StaffDto[]>;
   getCountries(): Promise<CountryDto[]>;
   getPatientSources(): Promise<PatientSourceDto[]>;
   getSlots(branchId: string, serviceId: string, staffId: string, date: string, durationSeconds: number): Promise<SlotDto[]>;
+  getWorktime(params: {
+    branchId: string;
+    userId: string;
+    day: number;
+  }): Promise<WorktimeDto[]>;
+  getJournal(params: {
+    branchId: string;
+    masterId: string;
+    day: string;
+  }): Promise<JournalRecordDto[]>;
+  getJournalLog(params: {
+    branchId: string;
+    authorId?: string;
+    journalId?: string;
+    operationDateFrom: number;
+  }): Promise<JournalLogDto[]>;
   createAppointment(input: CreateAppointmentInputDto): Promise<AppointmentRecordDto>;
   rescheduleAppointment(
     appointmentId: string,
@@ -106,5 +189,10 @@ export interface BookingService {
     date: string,
     time: string,
   ): Promise<AppointmentRecordDto>;
-  cancelAppointment(appointmentId: string): Promise<AppointmentRecordDto>;
+  cancelAppointment(
+    appointmentId: string,
+    branchId?: string,
+    callingReason?: string,
+    comment?: string,
+  ): Promise<AppointmentRecordDto>;
 }
