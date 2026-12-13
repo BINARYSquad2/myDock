@@ -48,6 +48,32 @@ const styles = StyleSheet.create({
   form: {
     marginBottom: 16,
   },
+  loginMethod: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 20,
+  },
+  loginMethodButton: {
+    flex: 1,
+    minHeight: 44,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loginMethodActive: {
+    borderColor: colors.accent,
+    backgroundColor: colors.accentBorder,
+  },
+  loginMethodText: {
+    color: colors.muted,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  loginMethodTextActive: {
+    color: colors.accent,
+  },
   inputLabel: {
     marginBottom: 8,
     color: colors.text,
@@ -102,6 +128,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  disabledButton: {
+    opacity: 0.6,
   },
   primaryButtonText: {
     color: colors.surface,

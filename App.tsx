@@ -29,9 +29,12 @@ import VisitsPage from './src/screens/VisitsPage';
 import HistoryPage from './src/screens/HistoryPage';
 import ServicesPage from './src/screens/ServicesPage';
 import NotificationsPage from './src/screens/NotificationsPage';
+import DoctorCabinetPage from './src/screens/DoctorCabinetPage';
 
 import ProfileScreen from './src/screens/ProfileScreen';
 import { colors } from './src/theme';
+import type { AuthSession } from './src/services/authService';
+import { clearAuthSession } from './src/services/authService';
 
 type Tab = 'Home' | 'Visits' | 'History' | 'Profile';
 
@@ -62,26 +65,40 @@ function AppContent() {
   const [activeTab, setActiveTab] = useState<Tab>('Home');
   const [guestMode, setGuestMode] = useState(false);
 
-  const tabs: {
+  const patientTabs: {
+    name: Tab;
+    icon: typeof House;
+  }[] = role === 'doctor'
+    ? [{ name: 'Profile', icon: UserRound }]
+    : [
+      { name: 'Home', icon: House },
+      { name: 'Visits', icon: CalendarDays },
+      { name: 'History', icon: ClipboardPlus },
+      { name: 'Profile', icon: UserRound },
+    ];
+
+  const doctorTabs: {
     name: Tab;
     icon: typeof House;
   }[] = [
     { name: 'Home', icon: House },
     { name: 'Visits', icon: CalendarDays },
-    { name: 'History', icon: ClipboardPlus },
     { name: 'Profile', icon: UserRound },
   ];
 
+  const tabs = role === 'doctor' ? doctorTabs : patientTabs;
   const tabLabels: Record<Tab, string> = {
     Home: 'Главная',
-    Visits: 'Записи',
+    Visits: role === 'doctor' ? 'Кабинет' : 'Записи',
     History: 'История',
     Profile: 'Профиль',
   };
 
   const handleLogout = () => {
+    clearAuthSession();
     setGuestMode(false);
     setActiveTab('Home');
+    setRole('patient');
     setPage('welcome');
   };
 
@@ -126,7 +143,12 @@ function AppContent() {
       <LoginPage
         role={role}
         onBack={() => setPage('roleSelection')}
-        onSuccess={() => setPage('home')}
+        onSuccess={(session: AuthSession) => {
+          setGuestMode(session.localStub);
+          setRole(session.user.role);
+          setActiveTab(session.user.role === 'doctor' ? 'Profile' : 'Home');
+          setPage('home');
+        }}
         onRegister={() => {
           setRegistrationReturnPage('login');
           setPage('patientRegistration');
@@ -166,7 +188,7 @@ function AppContent() {
             {activeTab === 'Home'
               ? 'Добрый день'
               : activeTab === 'Visits'
-                ? 'Мои записи'
+                ? (role === 'doctor' ? 'Кабинет врача' : 'Мои записи')
                 : activeTab === 'History'
                   ? 'Медицинская карта'
                   : 'Профиль'}
@@ -190,6 +212,7 @@ function AppContent() {
       <View style={styles.screenContent}>
         {activeTab === 'Home' && (
           <HomePage
+            demoMode={demoMode || guestMode}
             onBookAppointment={() => setPage('appointment')}
             onOpenVisits={() => setActiveTab('Visits')}
             onOpenHistory={() => setActiveTab('History')}
@@ -198,7 +221,11 @@ function AppContent() {
         )}
 
         {activeTab === 'Visits' && (
-          <VisitsPage onBookAppointment={() => setPage('appointment')} />
+          role === 'doctor' ? (
+            <DoctorCabinetPage />
+          ) : (
+            <VisitsPage onBookAppointment={() => setPage('appointment')} />
+          )
         )}
 
         {activeTab === 'History' && <HistoryPage />}
@@ -219,7 +246,7 @@ function AppContent() {
 
           return (
             <React.Fragment key={name}>
-              {index === 2 && (
+              {role === 'patient' && index === 2 ? (
                 <View style={styles.fabSlot}>
                   <Pressable
                     accessibilityRole="button"
@@ -237,7 +264,7 @@ function AppContent() {
                     />
                   </Pressable>
                 </View>
-              )}
+              ) : null}
 
               <Pressable
                 accessibilityRole="button"

@@ -7,6 +7,25 @@ export default StyleSheet.create({
     paddingTop: 18,
     paddingBottom: 30,
   },
+  localStubNotice: {
+    marginBottom: 14,
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: colors.warningSoft,
+    borderWidth: 1,
+    borderColor: colors.warning,
+  },
+  localStubTitle: {
+    color: colors.warning,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  localStubText: {
+    marginTop: 4,
+    color: colors.text,
+    fontSize: 12,
+    lineHeight: 18,
+  },
   heroCard: {
     minHeight: 174,
     borderRadius: 24,

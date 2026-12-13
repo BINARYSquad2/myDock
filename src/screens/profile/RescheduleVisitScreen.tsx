@@ -149,6 +149,9 @@ export default function RescheduleVisitScreen({ visit, onBack, onSaved }: Props)
         <ScrollView
           horizontal
           contentContainerStyle={styles.slotRow}
+          scrollEnabled={false}
+          bounces={false}
+          overScrollMode="never"
           showsHorizontalScrollIndicator={false}
         >
           {slots.map((slot) => (

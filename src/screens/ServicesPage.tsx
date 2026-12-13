@@ -1,5 +1,12 @@
-import React, { useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import {
   ArrowLeft,
   Building2,
@@ -14,6 +21,8 @@ import {
 } from 'lucide-react-native';
 import { colors } from '../theme';
 import styles from './styles/ServicesPage.styles';
+import { bookingService } from '../services/bookingService';
+import type { BranchDto, ServiceDto, StaffDto } from '../types/booking';
 
 type ServicesPageProps = {
   onBack: () => void;
@@ -31,10 +40,78 @@ const categories = [
 export default function ServicesPage({ onBack }: ServicesPageProps) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
+  const [branches, setBranches] = useState<BranchDto[]>([]);
+  const [services, setServices] = useState<ServiceDto[]>([]);
+  const [staff, setStaff] = useState<StaffDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const visibleCategories = categories.filter((item) =>
     `${item.title} ${item.subtitle}`.toLowerCase().includes(query.trim().toLowerCase())
   );
+
+  useEffect(() => {
+    let active = true;
+
+    void (async () => {
+      try {
+        const branchList = await bookingService.getBranches();
+        if (!active) return;
+        setBranches(branchList);
+
+        const [serviceLists, staffLists] = await Promise.all([
+          Promise.all(branchList.map((branch) => bookingService.getServices(branch.id))),
+          Promise.all(branchList.map((branch) => bookingService.getStaff(branch.id))),
+        ]);
+        if (!active) return;
+        setServices(serviceLists.flat());
+        setStaff(staffLists.flat());
+      } catch (loadError) {
+        if (active) {
+          setError(loadError instanceof Error ? loadError.message : 'Не удалось загрузить каталог.');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const normalizedQuery = query.trim().toLowerCase();
+
+  const visibleServices = useMemo(() => {
+    let list = services;
+    if (selected === 'diagnostics') {
+      list = list.filter((item) =>
+        /узи|мрт|кт|рентген|диагност|анализ/i.test(item.title)
+      );
+    } else if (selected === 'labs') {
+      list = list.filter((item) =>
+        /анализ|лабора|гем|мазок|бак/i.test(item.title)
+      );
+    }
+    if (normalizedQuery) {
+      list = list.filter((item) => item.title.toLowerCase().includes(normalizedQuery));
+    }
+    return list;
+  }, [normalizedQuery, selected, services]);
+
+  const visibleStaff = useMemo(() => {
+    if (!normalizedQuery) return staff;
+    return staff.filter((item) =>
+      `${item.fullName} ${item.roleTitle}`.toLowerCase().includes(normalizedQuery)
+    );
+  }, [normalizedQuery, staff]);
+
+  const visibleBranches = useMemo(() => {
+    if (!normalizedQuery) return branches;
+    return branches.filter((item) =>
+      `${item.name} ${item.address ?? ''}`.toLowerCase().includes(normalizedQuery)
+    );
+  }, [branches, normalizedQuery]);
 
   return (
     <View style={styles.container}>
@@ -69,15 +146,28 @@ export default function ServicesPage({ onBack }: ServicesPageProps) {
         ) : null}
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        scrollEnabled={false}
+        bounces={false}
+        overScrollMode="never"
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.featureBanner}>
           <View style={styles.bannerIcon}>
             <Stethoscope size={27} color={colors.surface} />
           </View>
           <View style={styles.bannerText}>
-            <Text style={styles.bannerTitle}>Подберите специалиста</Text>
-            <Text style={styles.bannerSubtitle}>Список появится после подключения API клиники</Text>
+            <Text style={styles.bannerTitle}>
+              {loading ? 'Загружаем каталог...' : 'Подберите специалиста'}
+            </Text>
+            <Text style={styles.bannerSubtitle}>
+              {loading
+                ? 'Получаем филиалы, услуги и доступных специалистов'
+                : error || 'Данные загружаются из расписания клиники'}
+            </Text>
           </View>
+          {loading ? <ActivityIndicator color={colors.surface} /> : null}
         </View>
 
         <Text style={styles.sectionTitle}>Категории</Text>
@@ -106,6 +196,77 @@ export default function ServicesPage({ onBack }: ServicesPageProps) {
             );
           })}
         </View>
+
+        {(selected || normalizedQuery) && !loading && (
+          <View style={styles.resultsSection}>
+            <Text style={styles.sectionTitle}>
+              {selected === 'doctors'
+                ? 'Специалисты'
+                : selected === 'branches'
+                  ? 'Филиалы'
+                  : 'Услуги'}
+            </Text>
+
+            {selected === 'doctors' &&
+              visibleStaff.map((item) => (
+                <View key={`${item.branchId}-${item.id}`} style={styles.resultCard}>
+                  <View style={styles.resultIcon}>
+                    <UserRound size={20} color={colors.accent} />
+                  </View>
+                  <View style={styles.resultText}>
+                    <Text style={styles.resultTitle}>{item.fullName}</Text>
+                    <Text style={styles.resultMeta}>{item.roleTitle || 'Специалист'}</Text>
+                  </View>
+                  <ChevronRight size={18} color={colors.muted} />
+                </View>
+              ))}
+
+            {selected === 'branches' &&
+              visibleBranches.map((item) => (
+                <View key={item.id} style={styles.resultCard}>
+                  <View style={styles.resultIcon}>
+                    <Building2 size={20} color={colors.accent} />
+                  </View>
+                  <View style={styles.resultText}>
+                    <Text style={styles.resultTitle}>{item.name}</Text>
+                    {item.address ? <Text style={styles.resultMeta}>{item.address}</Text> : null}
+                  </View>
+                  <ChevronRight size={18} color={colors.muted} />
+                </View>
+              ))}
+
+            {(selected === 'services' ||
+              selected === 'diagnostics' ||
+              selected === 'labs' ||
+              (!selected && normalizedQuery)) &&
+              visibleServices.map((item) => (
+                <View key={`${item.branchId}-${item.id}`} style={styles.resultCard}>
+                  <View style={styles.resultIcon}>
+                    <HeartPulse size={20} color={colors.accent} />
+                  </View>
+                  <View style={styles.resultText}>
+                    <Text style={styles.resultTitle}>{item.title}</Text>
+                    <Text style={styles.resultMeta}>
+                      {item.durationMin} мин.
+                    </Text>
+                  </View>
+                  <Text style={styles.resultPrice}>
+                    {item.priceKzt.toLocaleString('ru-KZ')} ₸
+                  </Text>
+                </View>
+              ))}
+
+            {selected === 'patients' && (
+              <View style={styles.emptyState}>
+                <UserRound size={28} color={colors.muted} />
+                <Text style={styles.emptyTitle}>Карточки пациентов недоступны</Text>
+                <Text style={styles.emptySubtitle}>
+                  Для этого раздела нужна авторизованная запись
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
 
         {visibleCategories.length === 0 && (
           <View style={styles.emptyState}>

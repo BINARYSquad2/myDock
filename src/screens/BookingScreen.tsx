@@ -37,6 +37,10 @@ import {
 } from '../types/booking';
 import { BookingStep, getPreviousBookingStep } from '../navigation/bookingFlow';
 import { bookingStyles as styles } from './BookingScreen.styles';
+import {
+  appointmentToProfileVisit,
+  saveAppointment,
+} from '../services/appointmentStore';
 
 function validDateOfBirth(value: string): boolean {
   const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(value);
@@ -354,6 +358,23 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
           sex,
         },
       });
+      await saveAppointment(
+        appointmentToProfileVisit(
+          {
+            branchId: selectedBranch.id,
+            serviceId: selectedService.id,
+            staffId: selectedStaff.id,
+            date: created.date,
+            time: created.time,
+            branchName: selectedBranch.name,
+            serviceTitle: selectedService.title,
+            staffName: selectedStaff.fullName,
+          },
+          created.id,
+          selectedService.durationSeconds,
+          created.status === 'CONFIRMED' ? 'upcoming' : 'cancelled'
+        )
+      );
       setAppointment(created);
       setStep('result');
     } catch (err) {
@@ -448,6 +469,9 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        scrollEnabled={false}
+        bounces={false}
+        overScrollMode="never"
         showsVerticalScrollIndicator={false}
       >
         {errorMsg && (

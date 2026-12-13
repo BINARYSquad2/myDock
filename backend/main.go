@@ -24,6 +24,7 @@ import (
 const (
 	defaultListenAddr            = "127.0.0.1:8080"
 	myDocBaseURL                 = "https://api.my-doc.kz/api/"
+	myDocRequestInterval         = 2 * time.Second
 	maxRequestBody               = 5 << 20
 	maxPatientLookupResponseBody = 1 << 20
 )
@@ -169,6 +170,7 @@ type apiServer struct {
 	rateGate             *rateGate
 	patientLookupLimiter *ipRateLimiter
 	patientCreateLimiter *ipRateLimiter
+	auth                 *localAuthService
 }
 
 func newAPIServer(baseURL, apiToken, clientKey string, client *http.Client, interval time.Duration) (*apiServer, error) {
@@ -213,6 +215,15 @@ func (s *apiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if strings.HasPrefix(r.URL.Path, "/api/auth/") {
+		if s.auth == nil {
+			writeError(w, http.StatusServiceUnavailable, "auth_not_configured")
+			return
+		}
+		s.auth.serveHTTP(w, r)
+		return
+	}
+
 	endpoint, allowedMethods, ok := resolveEndpoint(r.URL.Path)
 	if !ok {
 		writeError(w, http.StatusNotFound, "not_found")
@@ -225,10 +236,16 @@ func (s *apiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	publicPatientLookup := isPublicPatientLookupRequest(r)
-	if !isPublicEndpoint(endpoint, r.Method) && !publicPatientLookup &&
-		subtle.ConstantTimeCompare([]byte(r.Header.Get("X-API-Key")), []byte(s.clientKey)) != 1 {
-		writeError(w, http.StatusUnauthorized, "unauthorized")
-		return
+	if !isPublicEndpoint(endpoint, r.Method) && !publicPatientLookup {
+		apiKeyAuthorized := subtle.ConstantTimeCompare(
+			[]byte(r.Header.Get("X-API-Key")),
+			[]byte(s.clientKey),
+		) == 1
+		sessionAuthorized := s.auth != nil && s.auth.authorize(r)
+		if !apiKeyAuthorized && !sessionAuthorized {
+			writeError(w, http.StatusUnauthorized, "unauthorized")
+			return
+		}
 	}
 
 	if publicPatientLookup &&
@@ -511,7 +528,11 @@ func main() {
 		listenAddr = defaultListenAddr
 	}
 
-	serverHandler, err := newAPIServer(myDocBaseURL, os.Getenv("MYDOC_API_TOKEN"), os.Getenv("BACKEND_API_KEY"), nil, 2*time.Second)
+	serverHandler, err := newAPIServer(myDocBaseURL, os.Getenv("MYDOC_API_TOKEN"), os.Getenv("BACKEND_API_KEY"), nil, myDocRequestInterval)
+	if err != nil {
+		log.Fatal(err)
+	}
+	serverHandler.auth, err = localAuthServiceFromEnv()
 	if err != nil {
 		log.Fatal(err)
 	}

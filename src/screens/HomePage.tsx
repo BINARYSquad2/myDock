@@ -14,6 +14,7 @@ import { colors } from '../theme';
 import styles from './styles/HomePage.styles';
 
 type HomePageProps = {
+  demoMode?: boolean;
   onBookAppointment: () => void;
   onOpenVisits: () => void;
   onOpenHistory: () => void;
@@ -21,6 +22,7 @@ type HomePageProps = {
 };
 
 export default function HomePage({
+  demoMode = false,
   onBookAppointment,
   onOpenVisits,
   onOpenHistory,
@@ -29,8 +31,20 @@ export default function HomePage({
   return (
     <ScrollView
       contentContainerStyle={styles.content}
+      scrollEnabled={false}
+      bounces={false}
+      overScrollMode="never"
       showsVerticalScrollIndicator={false}
     >
+      {demoMode ? (
+        <View accessibilityRole="alert" style={styles.localStubNotice}>
+          <Text style={styles.localStubTitle}>Локальный демо-режим</Text>
+          <Text style={styles.localStubText}>
+            Вход не проверяет аккаунт, а данные на экране демонстрационные.
+          </Text>
+        </View>
+      ) : null}
+
       <View style={styles.heroCard}>
         <View style={styles.heroText}>
           <Text style={styles.heroEyebrow}>MyDoc</Text>

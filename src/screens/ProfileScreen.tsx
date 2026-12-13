@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   Animated,
+  ActivityIndicator,
   LayoutChangeEvent,
   PanResponder,
   Pressable,
@@ -23,7 +24,6 @@ import {
   MessageSquareText,
   Settings,
   ShieldCheck,
-  Stethoscope,
   UserRound,
 } from 'lucide-react-native';
 import {
@@ -38,8 +38,18 @@ import type {
   ProfileVisit,
 } from '../types/profile';
 import { bookingService } from '../services/bookingService';
-import type { AppointmentRecordDto } from '../types/booking';
+import {
+  getSavedAppointments,
+  updateSavedAppointment,
+} from '../services/appointmentStore';
+import type {
+  AppointmentRecordDto,
+  JournalLogDto,
+  JournalRecordDto,
+  WorktimeDto,
+} from '../types/booking';
 import RescheduleVisitScreen from './profile/RescheduleVisitScreen';
+import { getAlmatyDateIso } from '../utils/almatyTime';
 import type { Role } from './types';
 import { colors } from '../theme';
 
@@ -58,8 +68,6 @@ type Section =
   | 'notifications'
   | 'settings'
   | 'privacy'
-  | 'services'
-  | 'schedule'
   | 'reviews'
   | 'reschedule';
 
@@ -69,6 +77,55 @@ type MenuItem = {
   subtitle?: string;
   icon: typeof UserRound;
 };
+
+function formatSecondsOfDay(seconds: number): string {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+}
+
+function formatUnixDate(timestamp: number): string {
+  const date = new Date((timestamp + 5 * 3600) * 1000);
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const year = date.getUTCFullYear();
+  return `${day}.${month}.${year}`;
+}
+
+function formatIsoDateToUnix(dateValue: string): number {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateValue);
+  if (!match) return 0;
+  return Math.floor(
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), -5) / 1000
+  );
+}
+
+function journalStatusText(status: number): string {
+  const statuses: Record<number, string> = {
+    1: 'Ожидает',
+    2: 'Пришёл',
+    3: 'Не пришёл',
+    4: 'Подтвердил',
+    5: 'Предоплата',
+  };
+  return statuses[status] ?? `Статус ${status}`;
+}
+
+function formatUnixDateTime(timestamp: number): string {
+  const date = new Date((timestamp + 5 * 3600) * 1000);
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const year = date.getUTCFullYear();
+  const hours = String(date.getUTCHours()).padStart(2, '0');
+  const minutes = String(date.getUTCMinutes()).padStart(2, '0');
+  return `${day}.${month}.${year} ${hours}:${minutes}`;
+}
+
+function journalOperationText(operationType: 14 | 15 | 16): string {
+  if (operationType === 14) return 'Создание';
+  if (operationType === 15) return 'Изменение';
+  return 'Удаление';
+}
 
 export default function ProfileScreen({
   role,
@@ -90,6 +147,11 @@ export default function ProfileScreen({
   const [pushEnabled, setPushEnabled] = useState(true);
   const [appointmentPush, setAppointmentPush] = useState(true);
   const [documentPush, setDocumentPush] = useState(true);
+  const [worktime, setWorktime] = useState<WorktimeDto[]>([]);
+  const [journal, setJournal] = useState<JournalRecordDto[]>([]);
+  const [journalLog, setJournalLog] = useState<JournalLogDto[]>([]);
+  const [doctorScheduleLoading, setDoctorScheduleLoading] = useState(false);
+  const [doctorScheduleError, setDoctorScheduleError] = useState('');
   const [wheelSize, setWheelSize] = useState(300);
   const [activeMenuIndex, setActiveMenuIndex] = useState(0);
   const [wheelRotation] = useState(() => new Animated.Value(0));
@@ -109,11 +171,13 @@ export default function ProfileScreen({
       activeProfileService.getVisits(role),
       activeProfileService.getDocuments(role),
       activeProfileService.getNotifications(role),
-    ]).then(([profileData, visitData, documentData, notificationData]) => {
+      getSavedAppointments(),
+    ]).then(([profileData, visitData, documentData, notificationData, savedVisits]) => {
       if (!active) return;
       setProfile(profileData);
       setProfileError('');
-      setVisits(visitData);
+      const savedIds = new Set(savedVisits.map((visit) => visit.id));
+      setVisits([...savedVisits, ...visitData.filter((visit) => !savedIds.has(visit.id))]);
       setDocuments(documentData);
       setNotifications(notificationData);
     }).catch((error: unknown) => {
@@ -126,6 +190,70 @@ export default function ProfileScreen({
       active = false;
     };
   }, [activeProfileService, role]);
+
+  useEffect(() => {
+    if (role !== 'doctor' || selectedSection !== 'schedule' || !profile) return;
+
+    let active = true;
+    const branchId = profile.clinics[0]?.id;
+    const profileApiId =
+      profile.id.match(/\d+/)?.[0] ??
+      visits.find((visit) => visit.staffId)?.staffId ??
+      '';
+    const masterId = visits.find((visit) => visit.staffId)?.staffId ?? profileApiId;
+    const date = getAlmatyDateIso(0);
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    if (!branchId || !masterId || !match) {
+      void Promise.resolve().then(() => {
+        if (active) setDoctorScheduleError('Не удалось определить филиал или врача.');
+      });
+      return;
+    }
+    const [, year, month, day] = match;
+    const dayTimestamp = Math.floor(
+      Date.UTC(Number(year), Number(month) - 1, Number(day), -5) / 1000
+    );
+
+    void Promise.resolve().then(() => {
+      if (active) {
+        setDoctorScheduleLoading(true);
+        setDoctorScheduleError('');
+      }
+    });
+    void Promise.all([
+      bookingService.getWorktime({
+        branchId,
+        userId: masterId,
+        day: dayTimestamp,
+      }),
+      bookingService.getJournal({
+        branchId,
+        masterId,
+        day: date,
+      }),
+      bookingService.getJournalLog({
+        branchId,
+        authorId: masterId,
+        operationDateFrom: dayTimestamp,
+      }),
+    ]).then(([schedule, appointments, audit]) => {
+      if (!active) return;
+      setWorktime(schedule);
+      setJournal(appointments);
+      setJournalLog(audit);
+    }).catch((error: unknown) => {
+      if (!active) return;
+      setDoctorScheduleError(
+        error instanceof Error ? error.message : 'Не удалось загрузить расписание.'
+      );
+    }).finally(() => {
+      if (active) setDoctorScheduleLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [profile, role, selectedSection, visits]);
 
   const patientMenu: MenuItem[] = [
     { id: 'personal', title: 'Личные данные', icon: UserRound },
@@ -140,8 +268,6 @@ export default function ProfileScreen({
   const doctorMenu: MenuItem[] = [
     { id: 'personal', title: 'Личная информация', icon: UserRound },
     { id: 'clinics', title: 'Мои филиалы', icon: Building2 },
-    { id: 'services', title: 'Мои услуги', icon: Stethoscope },
-    { id: 'schedule', title: 'Моё расписание', icon: CalendarDays },
     { id: 'reviews', title: 'Отзывы', icon: MessageSquareText },
     { id: 'notifications', title: 'Уведомления', icon: Bell },
     { id: 'settings', title: 'Настройки', icon: Settings },
@@ -231,11 +357,6 @@ export default function ProfileScreen({
     setSelectedSection(menu[index].id);
   };
 
-  const openMenuSection = (section: Section) => {
-    const index = menu.findIndex((item) => item.id === section);
-    if (index >= 0) selectMenuItem(index);
-  };
-
   const handleLogout = () => {
     Alert.alert(
       isDemo ? 'Выйти из демо-режима?' : 'Выйти из аккаунта?',
@@ -257,8 +378,6 @@ export default function ProfileScreen({
     notifications: 'Уведомления',
     settings: 'Настройки',
     privacy: 'Конфиденциальность',
-    services: 'Мои услуги',
-    schedule: 'Моё расписание',
     reviews: 'Отзывы',
     reschedule: 'Перенос записи',
   };
@@ -275,6 +394,7 @@ export default function ProfileScreen({
             if (result.status !== 'CANCELLED') {
               throw new Error('Сервер не подтвердил отмену записи.');
             }
+            await updateSavedAppointment(visit.id, { status: 'cancelled' });
             setVisits((current) =>
               current.map((item) =>
                 item.id === visit.id ? { ...item, status: 'cancelled' } : item
@@ -291,6 +411,70 @@ export default function ProfileScreen({
     ]);
   };
 
+  const handleCancelJournalRecord = (record: JournalRecordDto) => {
+    Alert.alert(
+      'Отменить приём?',
+      `Запись № ${record.id} будет отменена в MyDoc.`,
+      [
+        { text: 'Оставить', style: 'cancel' },
+        {
+          text: 'Отменить',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const result = await bookingService.cancelAppointment(
+                record.id,
+                record.branchId,
+                '3',
+                'Изменено координатором в приложении'
+              );
+              if (result.status !== 'CANCELLED') {
+                throw new Error('Сервер не подтвердил отмену записи.');
+              }
+              setJournal((current) =>
+                current.map((item) =>
+                  item.id === record.id ? { ...item, recordStatus: 0 } : item
+                )
+              );
+              Alert.alert('Запись отменена', `Запись № ${record.id} освобождает слот.`);
+            } catch (error) {
+              Alert.alert(
+                'Не удалось отменить запись',
+                error instanceof Error ? error.message : 'Повторите попытку позже.'
+              );
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleRescheduleJournalRecord = (record: JournalRecordDto) => {
+    const serviceId = record.details.find((detail) => detail.detailStatus === 1)?.serviceId;
+    if (!serviceId) {
+      Alert.alert('Перенос недоступен', 'У записи отсутствует активная услуга.');
+      return;
+    }
+    const activeDetail =
+      record.details.find((detail) => detail.detailStatus === 1) ??
+      record.details[0];
+    setRescheduleVisit({
+      id: record.id,
+      status: 'upcoming',
+      branchId: record.branchId,
+      serviceId,
+      staffId: record.masterId,
+      durationSeconds: activeDetail?.durationSeconds ?? 1800,
+      date: formatUnixDate(record.day),
+      time: formatSecondsOfDay(record.timeFrom),
+      doctor: profile?.fullName ?? 'Специалист',
+      service: activeDetail ? `Услуга ID ${activeDetail.serviceId}` : 'Приём',
+      clinic: profile?.clinics.find((clinic) => clinic.id === record.branchId)?.name ?? '',
+      address: profile?.clinics.find((clinic) => clinic.id === record.branchId)?.address ?? '',
+    });
+    setSelectedSection('reschedule');
+  };
+
   const renderDetail = () => {
     if (!selectedSection) return null;
     if (selectedSection === 'reschedule') {
@@ -300,7 +484,7 @@ export default function ProfileScreen({
           key={rescheduleVisit.id}
           visit={rescheduleVisit}
           onBack={() => {
-            setSelectedSection('visits');
+            setSelectedSection(role === 'doctor' ? 'schedule' : 'visits');
             setRescheduleVisit(null);
           }}
           onSaved={(appointment: AppointmentRecordDto) => {
@@ -308,6 +492,24 @@ export default function ProfileScreen({
             const displayDate = dateMatch
               ? `${dateMatch[3]}.${dateMatch[2]}.${dateMatch[1]}`
               : appointment.date;
+            void updateSavedAppointment(appointment.id, {
+              date: displayDate,
+              time: appointment.time,
+              status: 'upcoming',
+            });
+            setJournal((current) =>
+              current.map((item) =>
+                item.id === appointment.id
+                  ? {
+                    ...item,
+                    day: dateMatch ? formatIsoDateToUnix(appointment.date) : item.day,
+                    timeFrom:
+                      Number(appointment.time.slice(0, 2)) * 3600 +
+                      Number(appointment.time.slice(3, 5)) * 60,
+                  }
+                  : item
+              )
+            );
             setVisits((current) =>
               current.map((item) =>
                 item.id === appointment.id
@@ -320,7 +522,7 @@ export default function ProfileScreen({
                   : item
               )
             );
-            setSelectedSection('visits');
+            setSelectedSection(role === 'doctor' ? 'schedule' : 'visits');
             setRescheduleVisit(null);
           }}
         />
@@ -403,17 +605,6 @@ export default function ProfileScreen({
           ))}
         </View>
       );
-    }
-
-    if (selectedSection === 'services') {
-      return profile.services.map((service) => (
-        <View key={service} style={styles.detailRow}>
-          <View style={styles.inlineIcon}>
-            <Stethoscope size={18} color={colors.accent} />
-          </View>
-          <Text style={styles.detailValue}>{service}</Text>
-        </View>
-      ));
     }
 
     if (selectedSection === 'reviews') {
@@ -659,13 +850,133 @@ export default function ProfileScreen({
     if (selectedSection === 'schedule') {
       return (
         <View>
-          {['09:00 — 12:00', '12:30 — 16:00', '16:30 — 18:00'].map((time) => (
-            <View key={time} style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Сегодня</Text>
-              <Text style={styles.detailValue}>{time}</Text>
+          {doctorScheduleLoading ? (
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Загрузка расписания из MyDoc...</Text>
+              <ActivityIndicator color={colors.accent} />
             </View>
-          ))}
-          <Text style={styles.placeholderText}>Детальное расписание загрузится из MyDoc.</Text>
+          ) : doctorScheduleError ? (
+            <View style={styles.detailRow}>
+              <Text style={styles.detailValue}>{doctorScheduleError}</Text>
+            </View>
+          ) : (
+            <>
+              <Text style={styles.detailSectionLabel}>График работы</Text>
+              {worktime.length === 0 ? (
+                <Text style={styles.placeholderText}>На сегодня смен не найдено.</Text>
+              ) : worktime.map((shift) => (
+                <View key={shift.id} style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>
+                    Филиал {shift.branchId}{shift.isStaff ? ' · штатный' : ''}
+                  </Text>
+                  <Text style={styles.detailValue}>
+                    {formatSecondsOfDay(shift.timeFrom)} — {formatSecondsOfDay(shift.timeTo)}
+                  </Text>
+                </View>
+              ))}
+
+              <Text style={[styles.detailSectionLabel, styles.detailSectionSpacing]}>
+                Записи на сегодня
+              </Text>
+              {journal.length === 0 ? (
+                <Text style={styles.placeholderText}>Активных записей не найдено.</Text>
+              ) : journal.map((record) => (
+                <View key={record.id} style={styles.visitCard}>
+                  <View style={styles.visitTopRow}>
+                    <View style={styles.visitStatus}>
+                      <Text style={styles.visitStatusText}>
+                        {journalStatusText(record.status)}
+                      </Text>
+                    </View>
+                    <Text style={styles.visitId}>№ {record.id}</Text>
+                  </View>
+                  <Text style={styles.visitTitle}>
+                    {record.comment || 'Приём пациента'}
+                  </Text>
+                  <Text style={styles.visitMeta}>
+                    Пациент ID {record.patientId}
+                  </Text>
+                  <Text style={styles.visitMeta}>
+                    {formatSecondsOfDay(record.timeFrom)} — {formatSecondsOfDay(record.timeTo)}
+                  </Text>
+                  {record.details.map((detail) => (
+                    <Text key={detail.detailId} style={styles.visitMeta}>
+                      Услуга ID {detail.serviceId} · {detail.cost.toLocaleString('ru-KZ')} ₸
+                    </Text>
+                  ))}
+                  {record.lastUpdateTime ? (
+                    <Text style={styles.visitMeta}>Обновлено: {record.lastUpdateTime}</Text>
+                  ) : null}
+                  {record.recordStatus === 1 ? (
+                    <View style={styles.visitActions}>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => handleRescheduleJournalRecord(record)}
+                        style={styles.secondaryActionButton}
+                      >
+                        <Text style={styles.secondaryActionText}>Перенести</Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => handleCancelJournalRecord(record)}
+                        style={styles.dangerActionButton}
+                      >
+                        <Text style={styles.dangerActionText}>Отменить</Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <Text style={styles.sectionNotice}>Запись отменена</Text>
+                  )}
+                </View>
+              ))}
+
+              <Text style={[styles.detailSectionLabel, styles.detailSectionSpacing]}>
+                История изменений записей
+              </Text>
+              {journalLog.length === 0 ? (
+                <Text style={styles.placeholderText}>Изменений записей пока нет.</Text>
+              ) : journalLog.map((entry) => (
+                <View key={entry.id} style={styles.visitCard}>
+                  <View style={styles.visitTopRow}>
+                    <View style={[
+                      styles.visitStatus,
+                      entry.operationType === 16 && styles.visitStatusCancelled,
+                    ]}>
+                      <Text style={styles.visitStatusText}>
+                        {journalOperationText(entry.operationType)}
+                      </Text>
+                    </View>
+                    <Text style={styles.visitId}>Запись № {entry.journalId}</Text>
+                  </View>
+                  <Text style={styles.visitMeta}>
+                    {formatUnixDateTime(entry.operationDate)} · Автор ID {entry.authorId}
+                  </Text>
+                  {entry.data.map((change, index) => (
+                    <View key={`${entry.id}-${index}`}>
+                      <Text style={styles.visitTitle}>
+                        Пациент ID {change.patientId}
+                      </Text>
+                      <Text style={styles.visitMeta}>
+                        {formatSecondsOfDay(change.timeFrom)} — {formatSecondsOfDay(change.timeTo)}
+                      </Text>
+                      {change.comment ? (
+                        <Text style={styles.visitMeta}>{change.comment}</Text>
+                      ) : null}
+                      <Text style={styles.visitMeta}>
+                        Врач ID {change.masterId} · статус {change.status}
+                        {change.sendNotice === 1 ? ' · SMS включено' : ' · SMS выключено'}
+                      </Text>
+                      {change.legalRepresentative ? (
+                        <Text style={styles.visitMeta}>
+                          Представитель: {change.legalRepresentative}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ))}
+                </View>
+              ))}
+            </>
+          )}
         </View>
       );
     }
@@ -697,38 +1008,13 @@ export default function ProfileScreen({
           </Text>
           <View style={styles.headerSpacer} />
         </View>
-      ) : (
-        <View style={styles.profileTopBar}>
-          <View>
-            <Text style={styles.headerEyebrow}>Профиль</Text>
-            <Text style={styles.profileTopSubtitle}>Личный кабинет MyDoc</Text>
-          </View>
-          <View style={styles.topActions}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Уведомления"
-              onPress={() => openMenuSection('notifications')}
-              style={styles.topActionButton}
-            >
-              <Bell size={20} color={colors.text} />
-              {notifications.some((item) => !item.read) ? (
-                <View style={styles.unreadBadge} />
-              ) : null}
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Настройки"
-              onPress={() => openMenuSection('settings')}
-              style={styles.topActionButton}
-            >
-              <Settings size={20} color={colors.text} />
-            </Pressable>
-          </View>
-        </View>
-      )}
+      ) : null}
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
+        scrollEnabled={false}
+        bounces={false}
+        overScrollMode="never"
         showsVerticalScrollIndicator={false}
       >
         {selectedSection ? (
@@ -751,7 +1037,7 @@ export default function ProfileScreen({
               <Text style={styles.activeSectionLabel}>
                 {menu[activeMenuIndex]?.title}
               </Text>
-              <Text style={styles.gearHint}>Поверните колесо или выберите раздел</Text>
+              <Text style={styles.gearHint}>Выберите раздел</Text>
             </View>
 
             <View style={styles.wheelHost} onLayout={handleWheelLayout}>
@@ -865,7 +1151,9 @@ export default function ProfileScreen({
                       (profileError ? 'Профиль недоступен' : 'Загрузка...')}
                   </Text>
                   <Text style={styles.centerRole}>
-                    {role === 'doctor' ? 'Врач' : 'Пациент'} · ID {profile?.id || '—'}
+                    {role === 'doctor'
+                      ? profile?.position || 'Врач'
+                      : `Пациент · ID ${profile?.id || '—'}`}
                   </Text>
                 </View>
               </View>
@@ -915,38 +1203,6 @@ export default function ProfileScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8F8FA' },
-  headerTitleBlock: { height: 58, justifyContent: 'center', paddingHorizontal: 20 },
-  headerEyebrow: { color: colors.text, fontSize: 24, fontWeight: '800' },
-  profileTopBar: {
-    minHeight: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-  },
-  profileTopSubtitle: { color: colors.muted, fontSize: 12, marginTop: 2 },
-  topActions: { flexDirection: 'row', gap: 8 },
-  topActionButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  unreadBadge: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.danger,
-    borderWidth: 1,
-    borderColor: colors.surface,
-  },
   scrollContent: { paddingHorizontal: 16, paddingBottom: 86 },
   demoNotice: {
     alignSelf: 'center',
