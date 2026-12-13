@@ -7,7 +7,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   content: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: 22,
     paddingTop: 16,
     paddingBottom: 22,
@@ -31,8 +31,9 @@ const styles = StyleSheet.create({
     marginLeft: 10,
   },
   hero: {
-    minHeight: 244,
-    marginTop: 26,
+    minHeight: 210,
+    marginTop: 22,
+    marginBottom: 12,
     borderRadius: 26,
     backgroundColor: colors.accent,
     padding: 24,
@@ -87,7 +88,7 @@ const styles = StyleSheet.create({
     marginLeft: 11,
   },
   actions: {
-    marginTop: 'auto',
+    marginTop: 'auto', paddingTop: 14,
   },
   button: {
     width: '100%',
@@ -97,6 +98,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   primaryButton: {
+    flexDirection: 'row', gap: 10,
     backgroundColor: colors.accent,
   },
   primaryButtonText: {
@@ -142,7 +144,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   pressed: {
-    opacity: 0.72,
+    opacity: 0.8, transform: [{ scale: 0.985 }],
   },
 });
 

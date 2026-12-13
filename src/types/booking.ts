@@ -160,11 +160,11 @@ export class BookingApiError extends Error {
 
 export interface BookingService {
   getBranches(): Promise<BranchDto[]>;
-  getServices(branchId: string): Promise<ServiceDto[]>;
+  getServices(branchId: string, staffId?: string): Promise<ServiceDto[]>;
   getStaff(branchId: string, serviceId?: string): Promise<StaffDto[]>;
   getCountries(): Promise<CountryDto[]>;
   getPatientSources(): Promise<PatientSourceDto[]>;
-  getSlots(branchId: string, serviceId: string, staffId: string, date: string, durationSeconds: number): Promise<SlotDto[]>;
+  getSlots(branchId: string, serviceId: string, staffId: string, date: string, durationSeconds: number, onDates?: (dates: string[]) => void): Promise<SlotDto[]>;
   getWorktime(params: {
     branchId: string;
     userId: string;

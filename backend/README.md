@@ -1,10 +1,15 @@
 # MY-DOC API backend
 
-Go HTTP proxy for the MY-DOC REST API. The PDF overview lists endpoints but does
-not specify their JSON schemas, so this service forwards JSON request bodies and
-query parameters instead of guessing field names or response formats.
+### Тестовая конфигурация хакатона
 
-## Run locally
+Используйте [инструкцию запуска](../README.md) и локальную копию [.env.example](.env.example). Сервер принимает тестовые сессии через POST /api/auth/login. Ключ подписчика остаётся на сервере. При заданном TEST_PATIENT_ID и AUTH_MODE=local действуют следующие ограничения.
+
+- Все справочники требуют сессии или серверного ключа. Маршрут /api/patients закрыт.
+- GET /api/mobile/visits читает журнал пациента по TEST_PATIENT_ID. Для врача нужны branch_id и day, а master_id берётся из TEST_DOCTOR_ID. GET /api/mobile/exams возвращает только готовые осмотры пациента. Результаты ограничены разрешёнными филиалами. Сервер не сохраняет медкарты и не передаёт токены записей.
+- Мобильный POST /api/appointments принимает branch_id, master_id, service_ids, day, time_from, country_id и source. Сервер добавляет cl_id. Изменять можно только созданные в этой сессии записи.
+- В режиме metro доступны только перечисленные в metro.config.js маршруты. Green API и административные методы через него недоступны.
+
+## Generic gateway without TEST_PATIENT_ID
 
 Requires Go 1.22 or newer.
 
@@ -13,9 +18,15 @@ Create `backend/.env` with the server configuration:
 ```dotenv
 MYDOC_API_TOKEN=your-MY-DOC-token
 BACKEND_API_KEY=your-random-backend-key
-LISTEN_ADDR=:8080
+LISTEN_ADDR=127.0.0.1:8080
 APP_ENV=development
 AUTH_MODE=local
+TEST_PATIENT_PHONE=replace-with-test-number-digits
+TEST_PATIENT_PASSWORD=replace-with-private-password
+TEST_DOCTOR_PHONE=replace-with-test-number-digits
+TEST_DOCTOR_PASSWORD=replace-with-another-private-password
+TEST_DOCTOR_ID=222
+TEST_BRANCH_IDS=1,2
 GREEN_API_URL=https://your-green-api-host
 GREEN_API_INSTANCE_ID=your-instance-id
 GREEN_API_TOKEN=your-instance-token
@@ -58,10 +69,13 @@ The mobile app deliberately does not send `X-API-Key`: embedding this shared
 secret in an Expo bundle would expose it. The optional `/api/auth/...` routes
 are a **development-only stub**, not production authentication. Enable them
 only with both `APP_ENV=development` and `AUTH_MODE=local`; startup fails if
-local auth is selected in another environment. The stub accepts any non-empty
-password for a valid phone number and role. It does not create accounts,
-persist sessions, authorize MY-DOC requests, or implement password recovery.
-Do not enable it in a deployed backend.
+local auth is selected in another environment. Only the configured test phone and password are accepted for each role.
+Leave all GREEN_API_* variables unset unless testing OTP. The IDs shown are
+examples. Supply actual test IDs on the server and mobile client. Mobile tokens
+are held in memory for up to 24 hours. Patients can modify only appointments
+created within their session. Journal access requires the configured doctor
+and an allowed branch. Password recovery is unavailable. Never deploy this
+development configuration publicly or use it with production data.
 
 The doctor OTP routes send a six-digit code through Green API. Challenges exist
 only in memory, expire after five minutes, and are single-use with a five-attempt
@@ -76,7 +90,7 @@ Set the mobile app's non-secret backend URL to the API base, for example
 physical device. `localhost` on a phone refers to the phone itself.
 Do not put either server secret in an `EXPO_PUBLIC_*` variable.
 
-For UI-only testing, set `EXPO_PUBLIC_ENABLE_DEMO_PROFILE=true` in the Expo
+For offline testing, set `EXPO_PUBLIC_ENABLE_DEMO_PROFILE=true` in the Expo
 environment. This enables clearly labelled synthetic patient and doctor
 profiles; it does not authenticate users or enable API-backed operations.
 Leave it unset in production. The booking client reads its non-secret backend

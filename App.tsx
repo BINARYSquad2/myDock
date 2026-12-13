@@ -1,247 +1,128 @@
-
-import React, { useState } from 'react';
+import React, { useContext } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import {
-  initialWindowMetrics,
-  SafeAreaProvider,
-  SafeAreaView,
-} from 'react-native-safe-area-context';
-import {
-  Bell,
-  CalendarDays,
-  ClipboardPlus,
-  House,
-  Plus,
-  UserRound,
-} from 'lucide-react-native';
-
-import LoginPage from './src/screens/LoginPage';
-import RoleSelectionPage from './src/screens/RoleSelectionPage';
-import WelcomePage from './src/screens/WelcomePage';
-import PatientRegistrationPage from './src/screens/PatientRegistrationPage';
-
-import type { Role } from './src/screens/types';
-
-import BookingScreen from './src/screens/BookingScreen';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { router, Redirect, useLocalSearchParams } from 'expo-router';
+import { Bell, Users, History, CalendarDays, ClipboardPlus, House, Plus, UserRound } from 'lucide-react-native';
+import { Session } from './src/navigation/session';
+import { clearDirectory } from './src/services/bookingService';
+import { clearVisitCache } from './src/services/appointmentStore';
+import { logout, isDemo } from './src/services/authService';
+import ConnectionStatus from './src/screens/ConnectionStatus';
 import HomePage from './src/screens/HomePage';
 import VisitsPage from './src/screens/VisitsPage';
 import HistoryPage from './src/screens/HistoryPage';
-import ServicesPage from './src/screens/ServicesPage';
-import NotificationsPage from './src/screens/NotificationsPage';
 import DoctorCabinetPage from './src/screens/DoctorCabinetPage';
 
 import ProfileScreen from './src/screens/ProfileScreen';
 import { colors } from './src/theme';
-import type { AuthSession } from './src/services/authService';
-import { clearAuthSession } from './src/services/authService';
 
-type Tab = 'Home' | 'Visits' | 'History' | 'Profile';
-
-type Page =
-  | 'welcome'
-  | 'roleSelection'
-  | 'login'
-  | 'patientRegistration'
-  | 'appointment'
-  | 'home'
-  | 'services'
-  | 'notifications';
+type Tab = 'Home' | 'Visits' | 'Patients' | 'History' | 'Profile';
 
 export default function App() {
-  return (
-    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-      <AppContent />
-    </SafeAreaProvider>
-  );
-}
-
-function AppContent() {
-  const demoMode = process.env.EXPO_PUBLIC_ENABLE_DEMO_PROFILE === 'true';
-  const [page, setPage] = useState<Page>('welcome');
-  const [registrationReturnPage, setRegistrationReturnPage] =
-    useState<Page>('welcome');
-  const [role, setRole] = useState<Role>('patient');
-  const [activeTab, setActiveTab] = useState<Tab>('Home');
-  const [guestMode, setGuestMode] = useState(false);
-
-  const patientTabs: {
-    name: Tab;
-    icon: typeof House;
-  }[] = role === 'doctor'
-    ? [{ name: 'Profile', icon: UserRound }]
+  const { role, setRole } = useContext(Session);
+  const { tab } = useLocalSearchParams();
+  if (!role) return <Redirect href="/" />;
+  const demoMode = isDemo();
+  const doctor = role === 'doctor';
+  const tabs: { name: Tab; icon: typeof House; label: string }[] = doctor
+    ? [
+        ...(demoMode ? [{ name: 'Home' as const, icon: House, label: 'Сегодня' }] : []),
+        { name: 'Visits', icon: CalendarDays, label: 'Расписание' },
+        ...(demoMode ? [
+          { name: 'Patients' as const, icon: Users, label: 'Пациенты' },
+          { name: 'History' as const, icon: History, label: 'История' },
+        ] : []),
+        { name: 'Profile', icon: UserRound, label: 'Профиль' },
+      ]
     : [
-      { name: 'Home', icon: House },
-      { name: 'Visits', icon: CalendarDays },
-      { name: 'History', icon: ClipboardPlus },
-      { name: 'Profile', icon: UserRound },
-    ];
-
-  const doctorTabs: {
-    name: Tab;
-    icon: typeof House;
-  }[] = [
-    { name: 'Home', icon: House },
-    { name: 'Visits', icon: CalendarDays },
-    { name: 'Profile', icon: UserRound },
-  ];
-
-  const tabs = role === 'doctor' ? doctorTabs : patientTabs;
-  const tabLabels: Record<Tab, string> = {
-    Home: 'Главная',
-    Visits: role === 'doctor' ? 'Кабинет' : 'Записи',
-    History: 'История',
+        { name: 'Home', icon: House, label: 'Главная' },
+        { name: 'Visits', icon: CalendarDays, label: 'Записи' },
+        { name: 'History', icon: ClipboardPlus, label: 'Медкарта' },
+        { name: 'Profile', icon: UserRound, label: 'Профиль' },
+      ];
+  const activeTab = tabs.find(item => item.name === tab)?.name ?? tabs[0].name;
+  const setActiveTab = (value: Tab) => router.setParams({ tab: value, section: 'plan' });
+  const titles: Record<Tab, string> = {
+    Home: doctor ? 'Сегодня' : demoMode ? 'Привет, Иван' : 'Мой кабинет',
+    Visits: doctor ? 'Расписание' : 'Мои записи',
+    Patients: 'Пациенты',
+    History: doctor ? 'История приёмов' : 'Медкарта',
     Profile: 'Профиль',
   };
 
   const handleLogout = () => {
-    clearAuthSession();
-    setGuestMode(false);
-    setActiveTab('Home');
-    setRole('patient');
-    setPage('welcome');
+    logout();
+    clearVisitCache();
+    clearDirectory();
+    setRole(null);
   };
 
-  if (page === 'welcome') {
-    return (
-      <WelcomePage
-        onLogin={() => setPage('roleSelection')}
-        onGuestAccess={() => {
-          setGuestMode(true);
-          setPage('roleSelection');
-        }}
-        onFirstAppointment={() => setPage('appointment')}
-        onRegister={() => {
-          setRegistrationReturnPage('welcome');
-          setPage('patientRegistration');
-        }}
-      />
-    );
-  }
-
-  if (page === 'roleSelection') {
-    return (
-      <RoleSelectionPage
-        demoMode={demoMode || guestMode}
-        onSelectRole={(selectedRole) => {
-          setRole(selectedRole);
-          if (demoMode || guestMode) {
-            setGuestMode(true);
-            setActiveTab('Profile');
-            setPage('home');
-          } else {
-            setPage('login');
-          }
-        }}
-        onBack={() => setPage('welcome')}
-      />
-    );
-  }
-
-  if (page === 'login') {
-    return (
-      <LoginPage
-        role={role}
-        onBack={() => setPage('roleSelection')}
-        onSuccess={(session: AuthSession) => {
-          setGuestMode(session.localStub);
-          setRole(session.user.role);
-          setActiveTab(session.user.role === 'doctor' ? 'Profile' : 'Home');
-          setPage('home');
-        }}
-        onRegister={() => {
-          setRegistrationReturnPage('login');
-          setPage('patientRegistration');
-        }}
-      />
-    );
-  }
-
-  if (page === 'patientRegistration') {
-    return (
-      <PatientRegistrationPage
-        onBack={() => setPage(registrationReturnPage)}
-      />
-    );
-  }
-
-  if (page === 'appointment') {
-    return <BookingScreen onBack={() => setPage('home')} />;
-  }
-
-  if (page === 'services') {
-    return <ServicesPage onBack={() => setPage('home')} />;
-  }
-
-  if (page === 'notifications') {
-    return <NotificationsPage onBack={() => setPage('home')} />;
-  }
-
   return (
-    <SafeAreaView edges={['top']} style={styles.container}>
+    <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
       <StatusBar style="dark" />
 
       <View style={styles.header}>
-        <View>
-          <Text style={styles.headerEyebrow}>MyDoc</Text>
-          <Text style={styles.headerTitle}>
-            {activeTab === 'Home'
-              ? 'Добрый день'
-              : activeTab === 'Visits'
-                ? (role === 'doctor' ? 'Кабинет врача' : 'Мои записи')
-                : activeTab === 'History'
-                  ? 'Медицинская карта'
-                  : 'Профиль'}
+        <View style={{ flex: 1 }}>
+          <Text style={styles.headerEyebrow}>{demoMode ? 'MyDoc · Демо' : 'MyDoc · Тестовая МИС'}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={styles.headerTitle}>
+            {titles[activeTab]}
           </Text>
         </View>
 
+        {demoMode && <Pressable accessibilityRole="button" onPress={() => {
+          setRole(role === 'patient' ? 'doctor' : 'patient');
+          setActiveTab(doctor ? 'History' : 'Visits');
+        }} style={({ pressed }) => [styles.roleButton, pressed && styles.pressed]}>
+          <Text style={styles.headerEyebrow}>{role === 'patient' ? 'Я врач' : 'Я пациент'}</Text>
+        </Pressable>}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Notifications"
-          onPress={() => setPage('notifications')}
+          accessibilityLabel="Уведомления"
+          onPress={() => router.push('/notifications')}
           style={({ pressed }) => [
             styles.notificationButton,
             pressed && styles.notificationPressed,
           ]}
         >
           <Bell size={22} color={colors.accent} strokeWidth={1.8} />
-          <View style={styles.notificationDot} />
+
         </Pressable>
       </View>
 
+      {activeTab !== 'Profile' && <ConnectionStatus />}
       <View style={styles.screenContent}>
-        {activeTab === 'Home' && (
+        {doctor && activeTab !== 'Profile' && (
+          <DoctorCabinetPage key={activeTab} tab={activeTab} onSchedule={() => setActiveTab('Visits')} />
+        )}
+        {!doctor && activeTab === 'Home' && (
           <HomePage
-            demoMode={demoMode || guestMode}
-            onBookAppointment={() => setPage('appointment')}
+            demoMode={demoMode}
+            onBookAppointment={() => router.replace('/appointment')}
             onOpenVisits={() => setActiveTab('Visits')}
             onOpenHistory={() => setActiveTab('History')}
-            onOpenServices={() => setPage('services')}
+            onOpenServices={() => router.replace('/services')}
           />
         )}
 
-        {activeTab === 'Visits' && (
-          role === 'doctor' ? (
-            <DoctorCabinetPage />
-          ) : (
-            <VisitsPage onBookAppointment={() => setPage('appointment')} />
-          )
+        {!doctor && activeTab === 'Visits' && (
+          <VisitsPage onBookAppointment={() => router.replace('/appointment')} />
         )}
 
-        {activeTab === 'History' && <HistoryPage />}
+        {!doctor && activeTab === 'History' && <HistoryPage />}
 
         {activeTab === 'Profile' && (
           <ProfileScreen
             role={role}
-            demoMode={demoMode || guestMode}
+            demoMode={demoMode}
             onLogout={handleLogout}
-            onOpenBooking={() => setPage('appointment')}
+            onOpenBooking={(branchId) => router.replace({ pathname: '/appointment', params: { branchId } })}
           />
         )}
       </View>
 
       <View style={styles.bottomNavigation}>
-        {tabs.map(({ name, icon: Icon }, index) => {
+        {tabs.map(({ name, icon: Icon, label }, index) => {
           const active = activeTab === name;
 
           return (
@@ -251,7 +132,7 @@ function AppContent() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Записаться на прием"
-                    onPress={() => setPage('appointment')}
+                    onPress={() => router.replace('/appointment')}
                     style={({ pressed }) => [
                       styles.appointmentFab,
                       pressed && styles.fabPressed,
@@ -282,12 +163,13 @@ function AppContent() {
                 />
 
                 <Text
+                  numberOfLines={1} adjustsFontSizeToFit
                   style={[
                     styles.tabLabel,
                     active ? styles.activeTabLabel : undefined,
                   ]}
                 >
-                  {tabLabels[name]}
+                  {label}
                 </Text>
               </Pressable>
             </React.Fragment>
@@ -304,7 +186,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   header: {
-    height: 72,
+    minHeight: 72,
     alignItems: 'center',
     justifyContent: 'space-between',
     flexDirection: 'row',
@@ -324,6 +206,10 @@ const styles = StyleSheet.create({
     lineHeight: 26,
     fontWeight: '800',
   },
+  roleButton: {
+    minHeight: 44, paddingHorizontal: 13, borderRadius: 16, backgroundColor: colors.accentTint,
+    marginRight: 10, justifyContent: 'center',
+  },
   notificationButton: {
     position: 'relative',
     width: 44,
@@ -337,22 +223,11 @@ const styles = StyleSheet.create({
   notificationPressed: {
     backgroundColor: colors.accentTint,
   },
-  notificationDot: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: colors.danger,
-    borderWidth: 1,
-    borderColor: colors.surface,
-  },
   screenContent: {
     flex: 1,
   },
   bottomNavigation: {
-    height: 88,
+    minHeight: 70,
     borderTopWidth: 1,
     borderTopColor: colors.borderSubtle,
     flexDirection: 'row',
@@ -362,19 +237,20 @@ const styles = StyleSheet.create({
   },
   tabItem: {
     flex: 1,
-    height: 68,
+    minHeight: 64,
     alignItems: 'center',
     justifyContent: 'center',
   },
   fabSlot: {
-    width: 68,
+    width: 62,
+    height: 64,
     alignItems: 'center',
   },
   appointmentFab: {
     position: 'absolute',
-    top: -24,
-    width: 58,
-    height: 58,
+    top: -8,
+    width: 56,
+    height: 56,
     borderRadius: 29,
     backgroundColor: colors.accent,
     borderWidth: 5,
@@ -391,7 +267,7 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.94 }],
   },
   tabLabel: {
-    marginTop: 7,
+    marginTop: 5,
     color: colors.muted,
     fontSize: 12,
   },

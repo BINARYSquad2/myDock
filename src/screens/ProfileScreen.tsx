@@ -1,3 +1,5 @@
+import Exams from './Exams';
+import { testStand } from '../services/apiBase';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -37,7 +39,7 @@ import type {
   ProfileUser,
   ProfileVisit,
 } from '../types/profile';
-import { bookingService } from '../services/bookingService';
+import { getBookingService } from '../services/bookingService';
 import {
   getSavedAppointments,
   updateSavedAppointment,
@@ -57,7 +59,7 @@ type ProfileScreenProps = {
   role: Role;
   demoMode?: boolean;
   onLogout: () => void;
-  onOpenBooking: () => void;
+  onOpenBooking: (branchId?: string) => void;
 };
 
 type Section =
@@ -68,6 +70,7 @@ type Section =
   | 'notifications'
   | 'settings'
   | 'privacy'
+  | 'schedule'
   | 'reviews'
   | 'reschedule';
 
@@ -177,7 +180,7 @@ export default function ProfileScreen({
       setProfile(profileData);
       setProfileError('');
       const savedIds = new Set(savedVisits.map((visit) => visit.id));
-      setVisits([...savedVisits, ...visitData.filter((visit) => !savedIds.has(visit.id))]);
+      setVisits(testStand && !isDemo ? visitData : [...savedVisits, ...visitData.filter((visit) => !savedIds.has(visit.id))]);
       setDocuments(documentData);
       setNotifications(notificationData);
     }).catch((error: unknown) => {
@@ -189,7 +192,7 @@ export default function ProfileScreen({
     return () => {
       active = false;
     };
-  }, [activeProfileService, role]);
+  }, [activeProfileService, role, isDemo]);
 
   useEffect(() => {
     if (role !== 'doctor' || selectedSection !== 'schedule' || !profile) return;
@@ -221,17 +224,17 @@ export default function ProfileScreen({
       }
     });
     void Promise.all([
-      bookingService.getWorktime({
+      getBookingService().getWorktime({
         branchId,
         userId: masterId,
         day: dayTimestamp,
       }),
-      bookingService.getJournal({
+      getBookingService().getJournal({
         branchId,
         masterId,
         day: date,
       }),
-      bookingService.getJournalLog({
+      getBookingService().getJournalLog({
         branchId,
         authorId: masterId,
         operationDateFrom: dayTimestamp,
@@ -268,7 +271,7 @@ export default function ProfileScreen({
   const doctorMenu: MenuItem[] = [
     { id: 'personal', title: 'Личная информация', icon: UserRound },
     { id: 'clinics', title: 'Мои филиалы', icon: Building2 },
-    { id: 'reviews', title: 'Отзывы', icon: MessageSquareText },
+    ...(isDemo ? [{ id: 'reviews' as const, title: 'Отзывы', icon: MessageSquareText }] : []),
     { id: 'notifications', title: 'Уведомления', icon: Bell },
     { id: 'settings', title: 'Настройки', icon: Settings },
   ];
@@ -362,7 +365,7 @@ export default function ProfileScreen({
       isDemo ? 'Выйти из демо-режима?' : 'Выйти из аккаунта?',
       isDemo
         ? 'Вы вернётесь на стартовый экран.'
-        : 'Серверная сессия MyDoc пока не подключена. Вы вернётесь на экран входа.',
+        : 'Записи текущей сессии исчезнут с устройства. В МИС они сохранятся.',
       [
         { text: 'Отмена', style: 'cancel' },
         { text: 'Выйти', style: 'destructive', onPress: onLogout },
@@ -378,6 +381,7 @@ export default function ProfileScreen({
     notifications: 'Уведомления',
     settings: 'Настройки',
     privacy: 'Конфиденциальность',
+    schedule: 'Расписание',
     reviews: 'Отзывы',
     reschedule: 'Перенос записи',
   };
@@ -390,11 +394,11 @@ export default function ProfileScreen({
         style: 'destructive',
         onPress: async () => {
           try {
-            const result = await bookingService.cancelAppointment(visit.id);
+            const result = await getBookingService().cancelAppointment(visit.id, visit.branchId, '3');
             if (result.status !== 'CANCELLED') {
               throw new Error('Сервер не подтвердил отмену записи.');
             }
-            await updateSavedAppointment(visit.id, { status: 'cancelled' });
+            if (!isDemo) await updateSavedAppointment(visit.id, { status: 'cancelled' });
             setVisits((current) =>
               current.map((item) =>
                 item.id === visit.id ? { ...item, status: 'cancelled' } : item
@@ -422,7 +426,7 @@ export default function ProfileScreen({
           style: 'destructive',
           onPress: async () => {
             try {
-              const result = await bookingService.cancelAppointment(
+              const result = await getBookingService().cancelAppointment(
                 record.id,
                 record.branchId,
                 '3',
@@ -492,7 +496,7 @@ export default function ProfileScreen({
             const displayDate = dateMatch
               ? `${dateMatch[3]}.${dateMatch[2]}.${dateMatch[1]}`
               : appointment.date;
-            void updateSavedAppointment(appointment.id, {
+            if (!isDemo) void updateSavedAppointment(appointment.id, {
               date: displayDate,
               time: appointment.time,
               status: 'upcoming',
@@ -571,7 +575,7 @@ export default function ProfileScreen({
                   <Text style={styles.infoSubtitle}>{clinic.address}</Text>
                 </View>
               </View>
-              <View style={styles.clinicDetails}>
+              {isDemo && <View style={styles.clinicDetails}>
                 <Text style={styles.detailSectionLabel}>Услуги</Text>
                 {clinic.services.map((service) => (
                   <Text key={service} style={styles.bulletText}>• {service}</Text>
@@ -582,20 +586,11 @@ export default function ProfileScreen({
                 {clinic.doctors.map((doctor) => (
                   <Text key={doctor} style={styles.bulletText}>• {doctor}</Text>
                 ))}
-              </View>
+              </View>}
               {role === 'patient' ? (
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => {
-                    if (isDemo) {
-                      Alert.alert(
-                        'Демо-режим',
-                        'Создание записи недоступно с демонстрационными данными.'
-                      );
-                    } else {
-                      onOpenBooking();
-                    }
-                  }}
+                  onPress={() => onOpenBooking(clinic.id)}
                   style={styles.smallPrimaryButton}
                 >
                   <Text style={styles.smallPrimaryButtonText}>Записаться в филиал</Text>
@@ -618,7 +613,7 @@ export default function ProfileScreen({
               {profile.rating?.toFixed(1)} · {profile.reviewsCount} отзывов
             </Text>
             <Text style={styles.infoSubtitle}>
-              Данные будут загружаться из MyDoc
+              Демонстрационный рейтинг
             </Text>
           </View>
         </View>
@@ -641,7 +636,7 @@ export default function ProfileScreen({
                   visit.status === 'completed' && styles.visitStatusCompleted,
                   visit.status === 'cancelled' && styles.visitStatusCancelled,
                 ]}>
-                  <Text style={styles.visitStatusText}>{statusText[visit.status]}</Text>
+                  <Text style={styles.visitStatusText}>{visit.journalState ?? statusText[visit.status]}</Text>
                 </View>
                 <Text style={styles.visitId}>№ {visit.id}</Text>
               </View>
@@ -649,7 +644,7 @@ export default function ProfileScreen({
               <Text style={styles.visitMeta}>{visit.date} · {visit.time}</Text>
               <Text style={styles.visitMeta}>{visit.doctor}</Text>
               <Text style={styles.visitMeta}>{visit.clinic}</Text>
-              {visit.status === 'upcoming' && !isDemo ? (
+              {visit.status === 'upcoming' && !visit.readOnly ? (
                 <View style={styles.visitActions}>
                   <Pressable
                     accessibilityRole="button"
@@ -669,10 +664,6 @@ export default function ProfileScreen({
                     <Text style={styles.dangerActionText}>Отменить</Text>
                   </Pressable>
                 </View>
-              ) : visit.status === 'upcoming' ? (
-                <Text style={styles.sectionNotice}>
-                  Управление записью недоступно в демо-режиме.
-                </Text>
               ) : null}
             </View>
           ))}
@@ -681,6 +672,7 @@ export default function ProfileScreen({
     }
 
     if (selectedSection === 'documents') {
+      if (testStand && !isDemo) return <Exams />;
       const documentLabels = {
         protocol: 'Протокол',
         analysis: 'Анализ',
@@ -690,11 +682,15 @@ export default function ProfileScreen({
       };
       return (
         <View>
+          {!documents.length && <Text style={styles.sectionNotice}>Нет доступных документов</Text>}
           {documents.map((document) => (
             <Pressable
               key={document.id}
               accessibilityRole="button"
-              onPress={() => Alert.alert(document.title, 'Просмотр файлов будет подключён после получения endpoint хранилища MyDoc.', [{ text: 'ОК' }])}
+              onPress={() => {
+                const protocol = visits.find(v => v.id === document.id)?.protocol;
+                if (protocol) Alert.alert(document.title, protocol.findings + '\n\nРекомендации\n' + protocol.plan);
+              }}
               style={styles.documentCard}
             >
               <View style={styles.documentIcon}>
@@ -719,7 +715,7 @@ export default function ProfileScreen({
       return (
         <View>
           <Text style={styles.sectionNotice}>
-            Локальные демо-уведомления. Источник MyDoc пока не подключён.
+            {isDemo ? 'События на этом устройстве' : 'События текущей сессии доступны по значку колокольчика.'}
           </Text>
           {unreadCount > 0 ? (
             <Pressable
@@ -1012,7 +1008,6 @@ export default function ProfileScreen({
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        scrollEnabled={false}
         bounces={false}
         overScrollMode="never"
         showsVerticalScrollIndicator={false}
@@ -1024,7 +1019,7 @@ export default function ProfileScreen({
             {isDemo ? (
               <View style={styles.demoNotice}>
                 <Text style={styles.demoNoticeText}>
-                  Демо-данные · не являются данными MyDoc
+                  Демо · только тестовые данные
                 </Text>
               </View>
             ) : null}

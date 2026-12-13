@@ -1,50 +1,36 @@
-import React from 'react';
-import { ScrollView, Text, View } from 'react-native';
-import { FileHeart, FileText, FlaskConical, ShieldCheck } from 'lucide-react-native';
-import { colors } from '../theme';
-import styles from './styles/HistoryPage.styles';
+import Exams from './Exams';
+import { testStand } from '../services/apiBase';
+import { useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { isDemo } from '../services/authService';
+import { Protocol, ui, useVisits } from './VisitTools';
+import { CarePlanCard } from './CarePlanCard';
+import styles from './styles/VisitsPage.styles';
 
 export default function HistoryPage() {
-  const documentTypes = [
-    { icon: FileHeart, title: 'Заключения врачей', subtitle: 'Появятся после приема', color: colors.accent },
-    { icon: FlaskConical, title: 'Анализы', subtitle: 'Результаты исследований', color: colors.secondary },
-    { icon: FileText, title: 'Назначения', subtitle: 'Рекомендации специалистов', color: colors.warning },
-  ];
+  if (testStand && !isDemo()) return <ScrollView contentContainerStyle={styles.content}><Exams /></ScrollView>;
+  return <LocalHistory />;
+}
 
-  return (
-    <ScrollView
-      contentContainerStyle={styles.content}
-      scrollEnabled={false}
-      bounces={false}
-      overScrollMode="never"
-      showsVerticalScrollIndicator={false}
-    >
-      <Text style={styles.title}>Медицинская история</Text>
-      <Text style={styles.subtitle}>Документы и результаты в одном месте</Text>
-
-      <View style={styles.summaryCard}>
-        <View style={styles.summaryIcon}>
-          <ShieldCheck size={26} color={colors.accent} />
-        </View>
-        <View style={styles.summaryText}>
-          <Text style={styles.summaryTitle}>Личная медицинская карта</Text>
-          <Text style={styles.summarySubtitle}>
-            Доступ предоставляется после входа в аккаунт
-          </Text>
-        </View>
-      </View>
-
-      {documentTypes.map(({ icon: Icon, title, subtitle, color }) => (
-        <View key={title} style={styles.documentRow}>
-          <View style={[styles.documentIcon, { backgroundColor: color === colors.accent ? colors.accentTint : color === colors.secondary ? colors.secondaryTint : colors.warningSoft }]}>
-            <Icon size={21} color={color} />
-          </View>
-          <View style={styles.documentText}>
-            <Text style={styles.documentTitle}>{title}</Text>
-            <Text style={styles.documentSubtitle}>{subtitle}</Text>
-          </View>
-        </View>
-      ))}
-    </ScrollView>
-  );
+function LocalHistory() {
+  const { visits, filter, refresh } = useVisits();
+  const { section, visitId } = useLocalSearchParams();
+  const [plan, setPlan] = useState(section !== 'documents');
+  const documents = visits.filter(v => v.protocol).reverse();
+  if (section === 'documents' && visitId) documents.sort((a,b) => Number(b.id === visitId) - Number(a.id === visitId));
+  return <ScrollView contentContainerStyle={styles.content}>
+    <View style={styles.segment}>
+      {['План лечения', 'Протоколы'].map((text, i) => <Pressable key={text} accessibilityRole="tab"
+        accessibilityState={{ selected: plan === !i }} onPress={() => setPlan(!i)}
+        style={[styles.segmentItem, plan === !i && styles.segmentItemActive]}>
+        <Text style={plan === !i ? ui.link : ui.meta}>{text}</Text>
+      </Pressable>)}
+    </View>
+    {filter}
+    {isDemo() && plan && <Text style={ui.meta}>Демо · время Алматы. Отмечайте выполненное галочкой. Колокольчик включает напоминание на указанное время или на 09:00 для пунктов без часа.</Text>}
+    {documents.length ? documents.map(v => plan ? <CarePlanCard key={v.id} visit={v} refresh={refresh}/>
+      : <Protocol key={v.id} visit={v} />)
+      : <Text style={styles.subtitle}>{isDemo() ? 'Нет доступных протоколов' : 'API протоколов не подключён. План доступен в демо.'}</Text>}
+  </ScrollView>;
 }

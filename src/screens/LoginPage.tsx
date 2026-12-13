@@ -1,5 +1,6 @@
+import { testStand } from '../services/apiBase';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -12,6 +13,7 @@ import { ArrowLeft } from 'lucide-react-native';
 import { colors } from '../theme';
 import {
   loginWithPassword,
+  offline,
   requestDoctorOTP,
   verifyDoctorOTP,
 } from '../services/authService';
@@ -35,8 +37,13 @@ export default function LoginPage({
   onSuccess,
   onRegister,
 }: LoginPageProps) {
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
   const [mode, setMode] = useState<LoginMode>('login');
-  const [phone, setPhone] = useState('');
+  const [phone, setPhone] = useState(offline ? '77771234567' : '');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -85,7 +92,7 @@ export default function LoginPage({
       const session = role === 'doctor' && doctorLoginMethod === 'otp'
         ? await verifyDoctorOTP(otpChallengeId, code)
         : await loginWithPassword(phone, password, role);
-      onSuccess(session);
+      if (active.current) onSuccess(session);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Не удалось войти.');
     } finally {
@@ -145,7 +152,6 @@ export default function LoginPage({
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
-        scrollEnabled={false}
         bounces={false}
         overScrollMode="never"
         showsVerticalScrollIndicator={false}
@@ -153,6 +159,7 @@ export default function LoginPage({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Назад"
+          disabled={isSubmitting}
           onPress={isRecovery ? () => changeMode('login') : onBack}
           style={({ pressed }) => [
             styles.backButton,
@@ -174,7 +181,7 @@ export default function LoginPage({
           <Text style={styles.subtitle}>
             {isRecovery
               ? 'Укажите номер телефона, привязанный к аккаунту'
-              : 'Войдите по номеру WhatsApp и паролю'}
+              : offline ? 'Демо · 77771234567 · пароль demo2026' : testStand ? 'Стенд MyDoc · локальный вход. Введите тестовый номер и пароль приложения.' : 'Войдите по номеру WhatsApp и паролю'}
           </Text>
         </View>
 
@@ -277,7 +284,7 @@ export default function LoginPage({
               value={phone}
             />
 
-            {role === 'doctor' ? (
+            {!offline && !testStand && role === 'doctor' ? (
               <View style={styles.loginMethod}>
                 <Pressable
                   accessibilityRole="button"
@@ -391,7 +398,7 @@ export default function LoginPage({
                   textContentType="password"
                   value={password}
                 />
-                {role === 'patient' ? (
+                {!offline && !testStand && role === 'patient' ? (
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => changeMode('recovery')}
@@ -433,9 +440,10 @@ export default function LoginPage({
           </Text>
         </Pressable>
 
-        {!isRecovery && role === 'patient' && (
+        {!offline && !testStand && !isRecovery && role === 'patient' && (
           <Pressable
             accessibilityRole="button"
+            disabled={isSubmitting}
             onPress={onRegister}
             style={({ pressed }) => [
               styles.registerLink,

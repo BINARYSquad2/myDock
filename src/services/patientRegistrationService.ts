@@ -1,8 +1,4 @@
-const API_BASE_URL = (
-  process.env.EXPO_PUBLIC_API_URL ||
-  process.env.EXPO_PUBLIC_BOOKING_API_URL ||
-  ''
-).replace(/\/$/, '');
+import { API_BASE_URL } from './apiBase';
 
 export interface PatientRegistrationOption {
   id: number;

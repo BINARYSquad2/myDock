@@ -190,12 +190,14 @@ func newAPIServer(baseURL, apiToken, clientKey string, client *http.Client, inte
 	if client == nil {
 		client = &http.Client{Timeout: 30 * time.Second}
 	}
+	safeClient := *client
+	safeClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 	return &apiServer{
 		baseURL:              parsedURL,
 		apiToken:             apiToken,
 		clientKey:            clientKey,
-		httpClient:           client,
+		httpClient:           &safeClient,
 		rateGate:             newRateGate(interval),
 		patientLookupLimiter: newIPRateLimiter(5, time.Minute),
 		patientCreateLimiter: newIPRateLimiter(5, time.Minute),
@@ -224,6 +226,18 @@ func (s *apiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	stand := s.auth != nil && s.auth.patientID != ""
+	if stand {
+		w.Header().Set("Cache-Control", "no-store")
+		if strings.HasPrefix(r.URL.Path, "/api/mobile/") {
+			s.mobileRecords(w, r)
+			return
+		}
+		if r.URL.Path == "/api/patients" {
+			writeError(w, 403, "test_patient_only")
+			return
+		}
+	}
 	endpoint, allowedMethods, ok := resolveEndpoint(r.URL.Path)
 	if !ok {
 		writeError(w, http.StatusNotFound, "not_found")
@@ -235,14 +249,15 @@ func (s *apiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	mobileSession := false
 	publicPatientLookup := isPublicPatientLookupRequest(r)
-	if !isPublicEndpoint(endpoint, r.Method) && !publicPatientLookup {
+	if stand || (!isPublicEndpoint(endpoint, r.Method) && !publicPatientLookup) {
 		apiKeyAuthorized := subtle.ConstantTimeCompare(
 			[]byte(r.Header.Get("X-API-Key")),
 			[]byte(s.clientKey),
 		) == 1
-		sessionAuthorized := s.auth != nil && s.auth.authorize(r)
-		if !apiKeyAuthorized && !sessionAuthorized {
+		mobileSession = !apiKeyAuthorized && s.auth != nil && s.auth.authorize(r)
+		if !apiKeyAuthorized && !mobileSession {
 			writeError(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
@@ -283,6 +298,13 @@ func (s *apiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if stand && mobileSession && strings.HasPrefix(endpoint, "appointments") {
+		body, err = s.auth.appointmentBody(r, body)
+		if err != nil {
+			writeError(w, 400, "invalid_test_booking")
+			return
+		}
+	}
 	targetURL := *s.baseURL
 	targetURL.Path = strings.TrimRight(targetURL.Path, "/") + "/" + endpoint
 	targetURL.RawPath = ""
@@ -336,6 +358,24 @@ func (s *apiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return writeErr
 		}
 
+		if mobileSession && strings.HasPrefix(endpoint, "appointments") {
+			result, err := io.ReadAll(io.LimitReader(response.Body, maxPatientLookupResponseBody+1))
+			if err != nil || len(result) > maxPatientLookupResponseBody {
+				return errors.New("invalid appointment response")
+			}
+			if endpoint == "appointments" && response.StatusCode/100 == 2 {
+				s.auth.rememberAppointment(strings.TrimSpace(r.Header.Get("Authorization")), result)
+			}
+			if stand {
+				result = stripBookingToken(result)
+			}
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Content-Type", "application/json")
+			responseStarted = true
+			w.WriteHeader(response.StatusCode)
+			_, err = w.Write(result)
+			return err
+		}
 		if contentType := response.Header.Get("Content-Type"); contentType != "" {
 			w.Header().Set("Content-Type", contentType)
 		}

@@ -1,9 +1,14 @@
+import { testStand } from '../services/apiBase';
+import { readDraft, storeDraft, type BookingTarget } from '../services/bookingDraft';
+import ConnectionStatus from './ConnectionStatus';
+import { getSessionUser, getRememberedPatient, rememberPatient, isDemo } from '../services/authService';
 import { colors } from '../theme';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   ScrollView,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -23,7 +28,7 @@ import {
   Stethoscope,
   UserRound,
 } from 'lucide-react-native';
-import { bookingService } from '../services/bookingService';
+import { getBookingService } from '../services/bookingService';
 import { getAlmatyDateIso, isPastAlmatySlot } from '../utils/almatyTime';
 import {
   AppointmentRecordDto,
@@ -40,6 +45,7 @@ import { bookingStyles as styles } from './BookingScreen.styles';
 import {
   appointmentToProfileVisit,
   saveAppointment,
+  updateSavedAppointment,
 } from '../services/appointmentStore';
 
 function validDateOfBirth(value: string): boolean {
@@ -100,10 +106,32 @@ const STEP_TITLES: Record<BookingStep, string> = {
 };
 
 type BookingScreenProps = {
+  first?: boolean;
+  resumeDraft?: boolean;
+  initialBranch?: string;
+  initialStaff?: string;
+  initialService?: string;
+  followUp?: BookingTarget;
   onBack: () => void;
 };
 
-export default function BookingScreen({ onBack }: BookingScreenProps) {
+export default function BookingScreen({ onBack, initialBranch, initialStaff, initialService, followUp, first = false, resumeDraft = false }: BookingScreenProps) {
+  const shouldResume = useRef(resumeDraft);
+  const [previous] = useState(() => first ? undefined : getRememberedPatient());
+  const [remember, setRemember] = useState(!!previous);
+  const [editing, setEditing] = useState(false);
+  const knownPatient = testStand && !isDemo();
+  const quick = knownPatient || (!first && !editing && (isDemo() || !!previous));
+  const steps = BOOKING_STEPS.filter(item => !(quick && item === 'patient'));
+  const preferredService = useRef(followUp ? undefined : initialService);
+  const [preferredDoctor, setPreferredDoctor] = useState(followUp ? undefined : initialStaff);
+  const preferredBranch = useRef(initialBranch);
+  const preferredTarget = useRef(followUp);
+  const [draft, setDraft] = useState<BookingTarget>();
+  const [availableDates, setAvailableDates] = useState<string[]>([]);
+  const [extraDate, setExtraDate] = useState('');
+  const [draftSaved, setDraftSaved] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
   const [step, setStep] = useState<BookingStep>('branch');
   const [loading, setLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -117,14 +145,14 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
   const [selectedBranch, setSelectedBranch] = useState<BranchDto | null>(null);
   const [selectedService, setSelectedService] = useState<ServiceDto | null>(null);
   const [selectedStaff, setSelectedStaff] = useState<StaffDto | null>(null);
-  const [selectedDate, setSelectedDate] = useState<string>(getAlmatyDateIso(0));
+  const [selectedDate, setSelectedDate] = useState<string>(getAlmatyDateIso(isDemo() ? 1 : 0));
   const [selectedSlot, setSelectedSlot] = useState<SlotDto | null>(null);
 
-  const [iin, setIin] = useState('');
-  const [fullName, setFullName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [birthDate, setBirthDate] = useState('');
-  const [sex, setSex] = useState<'0' | '1'>('1');
+  const [iin, setIin] = useState(previous?.iin ?? '');
+  const [fullName, setFullName] = useState(knownPatient ? 'Тестовый пациент MyDoc' : isDemo() ? 'Иван Иванов' : previous?.fullName ?? '');
+  const [phone, setPhone] = useState(previous?.phone ?? getSessionUser()?.phone ?? '');
+  const [birthDate, setBirthDate] = useState(previous?.birthDate ?? '');
+  const [sex, setSex] = useState<'0' | '1'>(previous?.sex ?? '1');
   const [countries, setCountries] = useState<CountryDto[]>([]);
   const [patientSources, setPatientSources] = useState<PatientSourceDto[]>([]);
   const [countryId, setCountryId] = useState('');
@@ -137,21 +165,20 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
     () => [
       { label: 'Сегодня', value: getAlmatyDateIso(0) },
       { label: 'Завтра', value: getAlmatyDateIso(1) },
-      { label: 'Послезавтра', value: getAlmatyDateIso(2) },
+      { label: 'Через 2 дня', value: getAlmatyDateIso(2) },
+      ...(knownPatient ? Array.from({ length: 11 }, (_, i) => ({
+        label: ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'][new Date(getAlmatyDateIso(i+3)).getUTCDay()],
+        value: getAlmatyDateIso(i+3),
+      })) : []),
+      ...(extraDate > getAlmatyDateIso(knownPatient ? 13 : 2) ? [{ label: followUp ? 'По плану' : 'Доступно', value: extraDate }] : []),
     ],
-    []
+    [extraDate, knownPatient, followUp]
   );
 
-  useEffect(() => {
-    void loadBranches();
-    return () => {
-      requestSequence.current += 1;
-    };
-  }, []);
-
   async function handleOpenPatientForm() {
+    if (isDemo()) { setStep(quick ? 'confirm' : 'patient'); return; }
     if (patientOptionsLoaded) {
-      setStep('patient');
+      setStep(quick ? 'confirm' : 'patient');
       return;
     }
     const requestId = ++requestSequence.current;
@@ -159,8 +186,8 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
     setErrorMsg(null);
     try {
       const [countryList, sourceList] = await Promise.all([
-        bookingService.getCountries(),
-        bookingService.getPatientSources(),
+        getBookingService().getCountries(),
+        getBookingService().getPatientSources(),
       ]);
       if (requestId !== requestSequence.current) return;
       const kazakhstan = countryList.find((country) => country.code === 'KZ');
@@ -179,9 +206,9 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
       setCountries(countryList);
       setPatientSources(sourceList);
       setCountryId(kazakhstan.id);
-      setSourceId(sourceList[0].id);
+      setSourceId((sourceList.find(item => /мобильное приложение|интернет/i.test(item.name)) ?? sourceList[0]).id);
       setPatientOptionsLoaded(true);
-      setStep('patient');
+      setStep(quick ? 'confirm' : 'patient');
     } catch (error) {
       if (requestId === requestSequence.current) {
         setErrorMsg(error instanceof Error ? error.message : 'Не удалось загрузить справочники.');
@@ -191,14 +218,95 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
     }
   }
 
-  async function loadBranches() {
+  const handleSelectBranch = React.useCallback(async (branch: BranchDto, staffId?: string) => {
+    setPreferredDoctor(staffId);
+    const requestId = ++requestSequence.current;
+    setSelectedBranch(branch);
+    setSelectedService(null);
+    setSelectedStaff(null);
+    setSelectedSlot(null);
+    setErrorMsg(null);
+    setLoading(true);
+    try {
+      const list = await getBookingService().getServices(branch.id, staffId);
+      if (requestId !== requestSequence.current) return;
+      setServices(list);
+      setStep('service');
+      const selected = list.find(s => s.id === preferredService.current);
+      preferredService.current = undefined;
+      if (selected) {
+        const doctors = await getBookingService().getStaff(branch.id, selected.id);
+        if (requestId !== requestSequence.current) return;
+        setSelectedService(selected);
+        setStaffList(doctors);
+        setStep('staff');
+      }
+    } catch (err) {
+      if (requestId === requestSequence.current) {
+        setErrorMsg(err instanceof Error ? err.message : 'Ошибка загрузки услуг.');
+      }
+    } finally {
+      if (requestId === requestSequence.current) setLoading(false);
+    }
+  }, [setStep]);
+
+  const resume = React.useCallback(async (target: BookingTarget, list: BranchDto[]) => {
     const requestId = ++requestSequence.current;
     setLoading(true);
     setErrorMsg(null);
     try {
-      const data = await bookingService.getBranches();
+      const api = getBookingService();
+      const branch = list.find(item => item.id === target.branchId);
+      if (!branch) throw new Error('Филиал недоступен. Выберите другой.');
+      const services = await api.getServices(branch.id);
+      const service = services.find(item => item.id === target.serviceId);
+      if (!service) throw new Error('Услуга недоступна. Выберите её заново.');
+      if (requestId !== requestSequence.current) return;
+      const staff = await api.getStaff(branch.id, service.id);
+      const doctor = staff.find(item => item.id === target.staffId);
+      if (!doctor) throw new Error('У врача нет свободных окон. Выберите другого специалиста.');
+      if (requestId !== requestSequence.current) return;
+      const available = await api.getSlots(branch.id, service.id, doctor.id, target.date, service.durationSeconds);
+      if (requestId !== requestSequence.current) return;
+      const fresh = available.filter(item => item.date === target.date && !isPastAlmatySlot(item.date, item.time));
+      const slot = fresh.find(item => item.time === target.time);
+      setSelectedBranch(branch);
+      setServices(services);
+      setSelectedService(service);
+      setStaffList(staff);
+      setSelectedStaff(doctor);
+      setSelectedDate(target.date);
+      setExtraDate(target.date);
+      setSlots(fresh);
+      setSelectedSlot(slot ?? null);
+      setDraftSaved(!!slot);
+      if (target.time && !slot) setErrorMsg('Выбранное время уже занято. Выберите другое окно.');
+      setStep(isDemo() && !first && slot ? 'confirm' : 'slot');
+    } catch (error) {
+      if (requestId === requestSequence.current) setErrorMsg(error instanceof Error ? error.message : 'Не удалось проверить расписание');
+    } finally {
+      if (requestId === requestSequence.current) setLoading(false);
+    }
+  }, [first, setStep]);
+
+  const loadBranches = React.useCallback(async () => {
+    const requestId = ++requestSequence.current;
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const saved = await readDraft().catch(() => undefined);
+      if (requestId !== requestSequence.current) return;
+      setDraft(saved);
+      const data = await getBookingService().getBranches();
       if (requestId !== requestSequence.current) return;
       setBranches(data);
+      const preferred = data.find(b => b.id === preferredBranch.current);
+      preferredBranch.current = undefined;
+      const target = preferredTarget.current ?? (shouldResume.current && !saved?.uncertain ? saved : undefined);
+      shouldResume.current = false;
+      preferredTarget.current = undefined;
+      if (target) await resume(target, data);
+      else if (preferred) await handleSelectBranch(preferred, initialStaff);
       if (data.length === 0) {
         setErrorMsg('Список филиалов пуст.');
       }
@@ -209,29 +317,14 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
     } finally {
       if (requestId === requestSequence.current) setLoading(false);
     }
-  }
+  }, [handleSelectBranch, resume, initialStaff]);
 
-  async function handleSelectBranch(branch: BranchDto) {
-    const requestId = ++requestSequence.current;
-    setSelectedBranch(branch);
-    setSelectedService(null);
-    setSelectedStaff(null);
-    setSelectedSlot(null);
-    setErrorMsg(null);
-    setLoading(true);
-    try {
-      const list = await bookingService.getServices(branch.id);
-      if (requestId !== requestSequence.current) return;
-      setServices(list);
-      setStep('service');
-    } catch (err) {
-      if (requestId === requestSequence.current) {
-        setErrorMsg(err instanceof Error ? err.message : 'Ошибка загрузки услуг.');
-      }
-    } finally {
-      if (requestId === requestSequence.current) setLoading(false);
-    }
-  }
+  useEffect(() => {
+    void Promise.resolve().then(loadBranches);
+    return () => {
+      requestSequence.current += 1;
+    };
+  }, [loadBranches]);
 
   async function handleSelectService(service: ServiceDto) {
     if (!selectedBranch) return;
@@ -242,10 +335,13 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
     setErrorMsg(null);
     setLoading(true);
     try {
-      const list = await bookingService.getStaff(selectedBranch.id, service.id);
+      const list = await getBookingService().getStaff(selectedBranch.id, service.id);
+      const preferred = list.find(person => person.id === preferredDoctor);
+      if (preferred) list.sort((a,b) => Number(b.id === preferredDoctor) - Number(a.id === preferredDoctor));
       if (requestId !== requestSequence.current) return;
       setStaffList(list);
       setStep('staff');
+      if (preferredDoctor && !preferred) setErrorMsg('Выбранный специалист не оказывает эту услугу. Ниже другие доступные врачи.');
     } catch (err) {
       if (requestId === requestSequence.current) {
         setErrorMsg(err instanceof Error ? err.message : 'Ошибка загрузки специалистов.');
@@ -256,6 +352,8 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
   }
 
   async function loadSlotsFor(staff: StaffDto, dateValue: string) {
+    setSlots([]);
+    setAvailableDates([]);
     const branch = selectedBranch;
     const service = selectedService;
     if (!branch || !service) return;
@@ -263,12 +361,13 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
     setErrorMsg(null);
     setLoading(true);
     try {
-      const rawSlots = await bookingService.getSlots(
+      const rawSlots = await getBookingService().getSlots(
         branch.id,
         service.id,
         staff.id,
         dateValue,
-        service.durationSeconds
+        service.durationSeconds,
+        dates => { if (requestId === requestSequence.current) setAvailableDates(dates); }
       );
       if (requestId !== requestSequence.current) return;
       const validSlots = rawSlots.filter((s) => !isPastAlmatySlot(s.date, s.time));
@@ -290,6 +389,7 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
   }
 
   async function handleChangeDate(dateValue: string) {
+    if (dateValue > getAlmatyDateIso(13)) setExtraDate(dateValue);
     setSelectedDate(dateValue);
     setSelectedSlot(null);
     if (selectedStaff) {
@@ -297,13 +397,30 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
     }
   }
 
-  function handleBack() {
+  function chooseSlot(slot: SlotDto) {
+    if (!selectedBranch || !selectedService || !selectedStaff) return;
+    const target = { branchId: selectedBranch.id, serviceId: selectedService.id,
+      staffId: selectedStaff.id, date: slot.date, time: slot.time };
+    setSelectedSlot(slot);
+    setDraftSaved(false);
+    setDraft(target);
+    setUncertain(false);
     setErrorMsg(null);
-    if (step === 'branch' || step === 'result') {
+    void storeDraft(target).then(() => setDraftSaved(true)).catch(() =>
+      setErrorMsg('Черновик не сохранён. Можно продолжить на этом экране.'));
+  }
+
+  function handleBack() {
+    requestSequence.current += 1;
+    setLoading(false);
+    setErrorMsg(null);
+    if (step === 'branch' || step === 'result' || uncertain) {
       onBack();
       return;
     }
-    setStep(getPreviousBookingStep(step));
+    if (step === 'service') setPreferredDoctor(undefined);
+    if (quick && step === 'confirm') setStep('slot');
+    else setStep(getPreviousBookingStep(step));
   }
 
   function validatePatientForm(): boolean {
@@ -332,14 +449,26 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
     return true;
   }
 
+  const submitLock = useRef(false);
   async function handleConfirmBooking() {
-    if (isSubmitting) return;
+    if (submitLock.current || isSubmitting) return;
     if (!selectedBranch || !selectedService || !selectedStaff || !selectedSlot) return;
 
+    submitLock.current = true;
     setIsSubmitting(true);
     setErrorMsg(null);
+    let sent = false;
     try {
-      const created = await bookingService.createAppointment({
+      if (!isDemo()) {
+        const fresh = await getBookingService().getSlots(selectedBranch.id, selectedService.id,
+          selectedStaff.id, selectedSlot.date, selectedService.durationSeconds);
+        if (isPastAlmatySlot(selectedSlot.date, selectedSlot.time) ||
+            !fresh.some(s => s.date === selectedSlot.date && s.time === selectedSlot.time)) {
+          throw new BookingApiError('SLOT_TAKEN', 'Это время уже недоступно. Выберите другое окно.');
+        }
+      }
+      sent = true;
+      const created = await getBookingService().createAppointment({
         branchId: selectedBranch.id,
         serviceId: selectedService.id,
         staffId: selectedStaff.id,
@@ -358,7 +487,7 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
           sex,
         },
       });
-      await saveAppointment(
+      if (!isDemo()) await saveAppointment(
         appointmentToProfileVisit(
           {
             branchId: selectedBranch.id,
@@ -375,20 +504,34 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
           created.status === 'CONFIRMED' ? 'upcoming' : 'cancelled'
         )
       );
+      if (!isDemo()) rememberPatient(remember ? { iin, fullName, phone, birthDate, sex } : undefined);
+      setDraft(undefined);
+      setDraftSaved(false);
+      void storeDraft().catch(() => {});
       setAppointment(created);
       setStep('result');
     } catch (err) {
-      if (err instanceof BookingApiError && err.code === 'SLOT_TAKEN') {
-        setErrorMsg(err.message);
+      if (sent && !isDemo() && err instanceof BookingApiError &&
+          ['NETWORK_ERROR', 'API_CONTRACT', 'API_UNAVAILABLE'].includes(err.code)) {
+        setUncertain(true);
+        if (draft) {
+          const pending = { ...draft, uncertain: true };
+          setDraft(pending);
+          void storeDraft(pending).catch(() => {});
+        }
+        setErrorMsg('Клиника могла получить запись. Уточните статус у администратора до повторной отправки.');
+      } else if (err instanceof BookingApiError && err.code === 'SLOT_TAKEN') {
         setSelectedSlot(null);
         setStep('slot');
         if (selectedStaff) {
           await loadSlotsFor(selectedStaff, selectedDate);
+          setErrorMsg(err.message);
         }
       } else {
         setErrorMsg(err instanceof Error ? err.message : 'Не удалось создать запись.');
       }
     } finally {
+      submitLock.current = false;
       setIsSubmitting(false);
     }
   }
@@ -403,9 +546,10 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
         onPress: async () => {
           setIsSubmitting(true);
           try {
-            const updated = await bookingService.cancelAppointment(appointment.id);
+            const updated = await getBookingService().cancelAppointment(appointment.id, selectedBranch?.id, '3');
+            if (!isDemo()) await updateSavedAppointment(appointment.id, { status: 'cancelled' });
             setAppointment((current) => current
-              ? { ...current, ...updated }
+              ? { ...current, status: updated.status }
               : updated);
           } catch (err) {
             setErrorMsg(err instanceof Error ? err.message : 'Ошибка отмены.');
@@ -419,6 +563,7 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
 
   function handleReset() {
     setAppointment(null);
+    setPreferredDoctor(undefined);
     setSelectedSlot(null);
     setErrorMsg(null);
     setStep('branch');
@@ -426,15 +571,15 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
   }
 
   return (
-    <SafeAreaView edges={['top']} style={styles.safeArea}>
+    <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
       <View style={styles.topBar}>
         <TouchableOpacity
           accessibilityRole="button"
-          accessibilityState={{ disabled: isSubmitting || loading }}
+          accessibilityState={{ disabled: isSubmitting }}
           accessibilityLabel={
             step === 'branch' || step === 'result' ? 'На главную' : 'Назад'
           }
-          disabled={isSubmitting || loading}
+          disabled={isSubmitting}
           onPress={handleBack}
           activeOpacity={0.72}
           style={styles.headerBackButton}
@@ -442,44 +587,69 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
           <ArrowLeft size={20} color={colors.text} />
         </TouchableOpacity>
         <View style={styles.brandMark}>
-          <Text style={styles.brandTitle}>MyDoc</Text>
-          <Text style={styles.brandSubtitle}>Онлайн-запись</Text>
+          <Text style={styles.brandTitle}>{knownPatient ? 'Запись · тестовая МИС' : first ? 'Первая запись' : 'Запись на приём'}</Text>
+          <Text style={styles.brandSubtitle}>{isDemo() ? 'Демо · только на устройстве' : 'Онлайн-запись'}</Text>
         </View>
       </View>
 
+      {step !== 'result' && <ConnectionStatus compact loading={loading || isSubmitting}/> }
       {step !== 'result' && (
         <View style={styles.progressSection}>
           <View style={styles.progressMeta}>
             <Text style={styles.progressLabel}>{STEP_TITLES[step]}</Text>
             <Text style={styles.progressCount}>
-              Шаг {BOOKING_STEPS.indexOf(step) + 1} из {BOOKING_STEPS.length}
+              Шаг {steps.indexOf(step) + 1} из {steps.length}
             </Text>
           </View>
           <View style={styles.progressTrack}>
             <View
               style={[
                 styles.progressFill,
-                { width: `${((BOOKING_STEPS.indexOf(step) + 1) / BOOKING_STEPS.length) * 100}%` },
+                { width: `${((steps.indexOf(step) + 1) / steps.length) * 100}%` },
               ]}
             />
           </View>
         </View>
       )}
 
-      <ScrollView
+      <ScrollView key={step} automaticallyAdjustKeyboardInsets
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
-        scrollEnabled={false}
         bounces={false}
         overScrollMode="never"
         showsVerticalScrollIndicator={false}
       >
+        {step === 'branch' && draft && !loading && (
+          <View style={styles.draftCard}>
+            <Text style={styles.cardTitle}>{draft.uncertain ? 'Статус записи неизвестен' : 'Продолжить запись'}</Text>
+            <Text style={styles.cardSubtitle}>{draft.date.split('-').reverse().join('.')} · {draft.time} · черновик</Text>
+            <Text style={styles.cardSubtitle}>{draft.uncertain ? 'Уточните статус в клинике, прежде чем создавать новую запись.' : 'Время ещё не забронировано'}</Text>
+            <View style={{ flexDirection: 'row', gap: 16 }}>
+              {!draft.uncertain && <TouchableOpacity style={styles.textAction} onPress={() => branches.length ? resume(draft, branches) : loadBranches()}>
+                <Text style={styles.chipTextActive}>Проверить время</Text>
+              </TouchableOpacity>}
+              <TouchableOpacity style={styles.textAction} onPress={() => {
+                setDraft(undefined);
+                void storeDraft().catch(() => {});
+              }}><Text style={styles.mutedText}>Удалить</Text></TouchableOpacity>
+            </View>
+          </View>
+        )}
         {errorMsg && (
           <View style={styles.errorBox}>
-            <Text style={styles.errorText}>{errorMsg}</Text>
+            <Text accessibilityRole="alert" style={styles.errorText}>{errorMsg}</Text>
+            {!loading && step === 'branch' && <TouchableOpacity style={styles.textAction} onPress={loadBranches}>
+              <Text style={styles.chipTextActive}>Обновить список</Text>
+            </TouchableOpacity>}
+            {!loading && step === 'slot' && selectedStaff && <TouchableOpacity style={styles.textAction} onPress={() => loadSlotsFor(selectedStaff, selectedDate)}>
+              <Text style={styles.chipTextActive}>Обновить расписание</Text>
+            </TouchableOpacity>}
           </View>
         )}
 
+        {draftSaved && selectedSlot && step !== 'result' && !uncertain && (
+          <Text style={styles.draftNote}>Черновик сохранён на 24 часа · время проверим перед записью</Text>
+        )}
         {loading ? (
           <View style={styles.centerBox}>
             <ActivityIndicator size="large" color={colors.accent} />
@@ -490,7 +660,6 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
             {step === 'branch' && (
               <View>
                 <View style={styles.headingBlock}>
-                  <Text style={styles.stepEyebrow}>Шаг 1 из 6</Text>
                   <Text style={styles.stepTitle}>Выберите филиал</Text>
                   <Text style={styles.stepDescription}>Укажите удобное отделение для визита</Text>
                 </View>
@@ -527,12 +696,17 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
             {step === 'service' && (
               <View>
                 <View style={styles.headingBlock}>
-                  <Text style={styles.stepEyebrow}>Шаг 2 из 6</Text>
                   <Text style={styles.stepTitle}>Выберите услугу</Text>
                   <Text style={styles.stepDescription}>{selectedBranch?.name}</Text>
                 </View>
+                {knownPatient && selectedBranch && process.env.EXPO_PUBLIC_TEST_DOCTOR_ID && (
+                  <TouchableOpacity style={styles.textAction} accessibilityRole="button"
+                    onPress={() => handleSelectBranch(selectedBranch, preferredDoctor ? undefined : process.env.EXPO_PUBLIC_TEST_DOCTOR_ID)}>
+                    <Text style={styles.chipTextActive}>{preferredDoctor ? 'Показать всех врачей' : 'Услуги тестового врача'}</Text>
+                  </TouchableOpacity>
+                )}
                 {services.length === 0 ? (
-                  <Text style={styles.mutedText}>Для этого филиала нет доступных услуг.</Text>
+                  <Text style={styles.mutedText}>{preferredDoctor ? 'У врача нет доступных услуг в этом филиале.' : 'Для этого филиала нет доступных услуг.'}</Text>
                 ) : (
                   services.map((s) => {
                     const active = selectedService?.id === s.id;
@@ -567,15 +741,14 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
             {step === 'staff' && (
               <View>
                 <View style={styles.headingBlock}>
-                  <Text style={styles.stepEyebrow}>Шаг 3 из 6</Text>
                   <Text style={styles.stepTitle}>Выберите специалиста</Text>
-                  <Text style={styles.stepDescription}>{selectedService?.title}</Text>
+                  <Text style={styles.stepDescription}>{selectedService?.title} · {selectedService?.priceKzt.toLocaleString('ru-KZ')} ₸</Text>
                 </View>
                 {staffList.length === 0 ? (
                   <Text style={styles.mutedText}>Нет специалистов по выбранной услуге.</Text>
                 ) : (
                   staffList.map((st) => {
-                    const active = selectedStaff?.id === st.id;
+                    const active = (selectedStaff?.id ?? preferredDoctor) === st.id;
                     return (
                       <TouchableOpacity
                         key={st.id}
@@ -588,7 +761,7 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
                         </View>
                         <View style={styles.cardBody}>
                           <Text style={styles.cardTitle}>{st.fullName}</Text>
-                          <Text style={styles.cardSubtitle}>{st.roleTitle}</Text>
+                          <Text style={styles.cardSubtitle}>{st.roleTitle}{knownPatient && st.id === process.env.EXPO_PUBLIC_TEST_DOCTOR_ID ? ' · Тестовый кабинет врача' : preferredDoctor === st.id ? ' · Выбранный врач' : ''}</Text>
                         </View>
                         <ChevronRight size={20} color={active ? colors.accent : colors.muted} />
                       </TouchableOpacity>
@@ -601,19 +774,20 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
             {step === 'slot' && (
               <View>
                 <View style={styles.headingBlock}>
-                  <Text style={styles.stepEyebrow}>Шаг 4 из 6</Text>
                   <Text style={styles.stepTitle}>Выберите дату и время</Text>
-                  <Text style={styles.stepDescription}>{selectedStaff?.fullName}</Text>
+                  <Text style={styles.stepDescription}>{selectedStaff?.fullName} · {selectedBranch?.name}</Text>
+                  <Text style={styles.stepDescription}>{selectedService?.title} · {selectedService?.priceKzt.toLocaleString('ru-KZ')} ₸</Text>
                 </View>
 
                 <Text style={styles.sectionLabel}>Дата приема</Text>
-                <View style={styles.rowWrap}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap: 8}}>
                   {dateOptions.map((d) => {
                     const isSel = selectedDate === d.value;
                     return (
                       <TouchableOpacity
                         key={d.value}
-                        style={[styles.chip, isSel && styles.chipActive]}
+                        accessibilityRole="button" accessibilityState={{ selected: isSel }}
+                        style={[styles.chip, { flexGrow: 1, paddingHorizontal: 6 }, isSel && styles.chipActive]}
                         onPress={() => handleChangeDate(d.value)}
                         activeOpacity={0.75}
                       >
@@ -626,14 +800,19 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
                       </TouchableOpacity>
                     );
                   })}
-                </View>
+                </ScrollView>
 
                 <Text style={styles.sectionLabel}>Свободное время</Text>
                 {slots.length === 0 ? (
                   <View style={styles.emptyState}>
                     <CalendarDays size={28} color={colors.muted} />
                     <Text style={styles.emptyTitle}>Нет свободных окон</Text>
-                    <Text style={styles.emptyText}>Выберите другую дату приема</Text>
+                    <Text style={styles.emptyText}>Выберите другую дату или другого врача</Text>
+                    {knownPatient && availableDates.filter(day => day > selectedDate).slice(0,1).map(day =>
+                      <TouchableOpacity key={day} style={styles.textAction} onPress={() => handleChangeDate(day)}>
+                        <Text style={styles.chipTextActive}>Проверить {day.split('-').reverse().join('.')}</Text>
+                      </TouchableOpacity>)}
+
                   </View>
                 ) : (
                   <View style={styles.rowWrap}>
@@ -643,7 +822,8 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
                         <TouchableOpacity
                           key={sl.id}
                           style={[styles.slotBtn, isSel && styles.chipActive]}
-                          onPress={() => setSelectedSlot(sl)}
+                          accessibilityRole="button" accessibilityState={{ selected: isSel }}
+                          onPress={() => chooseSlot(sl)}
                           activeOpacity={0.75}
                         >
                           <Clock3
@@ -661,13 +841,19 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
               </View>
             )}
 
-            {step === 'patient' && (
+            {step === 'patient' && isDemo() && (
+              <View style={styles.summaryCard}>
+                <Text style={styles.stepTitle}>Иван Иванов</Text>
+                <Text style={styles.stepDescription}>Тестовая карточка · 15.05.1990</Text>
+                <Text style={styles.stepDescription}>Демо работает на этом устройстве. Для первой записи мы подставили пример карточки. Вводить ИИН и телефон не нужно.</Text>
+              </View>
+            )}
+            {step === 'patient' && !isDemo() && (
               <View>
                 <View style={styles.headingBlock}>
-                  <Text style={styles.stepEyebrow}>Шаг 5 из 6</Text>
                   <Text style={styles.stepTitle}>Данные пациента</Text>
                   <Text style={styles.stepDescription}>
-                    {selectedSlot?.date} в {selectedSlot?.time} · {selectedBranch?.name}
+                    {selectedSlot?.date.split('-').reverse().join('.')} в {selectedSlot?.time} · {selectedBranch?.name}
                   </Text>
                 </View>
 
@@ -763,8 +949,12 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
                 <View style={styles.securityNote}>
                   <ShieldCheck size={18} color={colors.accent} />
                   <Text style={styles.securityText}>
-                    Данные используются только для оформления записи
+                    Подставлять данные при следующей записи до выхода из аккаунта
                   </Text>
+                  <Switch accessibilityLabel="Подставлять данные до выхода" value={remember} onValueChange={value => {
+                    setRemember(value);
+                    if (!value) rememberPatient();
+                  }}/>
                 </View>
               </View>
             )}
@@ -772,9 +962,8 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
             {step === 'confirm' && (
               <View>
                 <View style={styles.headingBlock}>
-                  <Text style={styles.stepEyebrow}>Шаг 6 из 6</Text>
                   <Text style={styles.stepTitle}>Проверьте запись</Text>
-                  <Text style={styles.stepDescription}>Убедитесь, что данные указаны верно</Text>
+                  <Text style={styles.stepDescription}>{isDemo() ? 'Тестовая запись. В клинику ничего не отправится.' : knownPatient ? 'После подтверждения запись появится в тестовой МИС MyDoc. Время Алматы.' : 'Убедитесь, что данные указаны верно'}</Text>
                 </View>
                 <View style={styles.summaryCard}>
                   <View style={styles.summaryItem}>
@@ -788,7 +977,7 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
                     <Stethoscope size={18} color={colors.accent} />
                     <View style={styles.summaryBody}>
                       <Text style={styles.summaryLabel}>Услуга</Text>
-                      <Text style={styles.summaryValue}>{selectedService?.title}</Text>
+                      <Text style={styles.summaryValue}>{selectedService?.title} · {selectedService?.priceKzt.toLocaleString('ru-KZ')} ₸</Text>
                     </View>
                   </View>
                   <View style={styles.summaryItem}>
@@ -804,7 +993,7 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
                     <View style={styles.summaryBody}>
                       <Text style={styles.summaryLabel}>Дата и время</Text>
                       <Text style={styles.summaryStrong}>
-                        {selectedSlot?.date} · {selectedSlot?.time}
+                        {selectedSlot?.date.split('-').reverse().join('.')} · {selectedSlot?.time}
                       </Text>
                     </View>
                   </View>
@@ -812,9 +1001,25 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
                     <ShieldCheck size={18} color={colors.accent} />
                     <View style={styles.summaryBody}>
                       <Text style={styles.summaryLabel}>Пациент</Text>
-                      <Text style={styles.summaryValue}>{fullName}</Text>
+                      <Text style={styles.summaryValue}>{fullName}{quick && isDemo() ? ' · из демо-карточки' : ''}</Text>
                     </View>
                   </View>
+                  {knownPatient && <View>
+                    <Text style={styles.summaryLabel}>Как узнали о клинике?</Text>
+                    <View style={styles.rowWrap}>{patientSources.map(source => <TouchableOpacity key={source.id}
+                      accessibilityRole="button" accessibilityState={{ selected: source.id === sourceId }}
+                      style={[styles.chip, source.id === sourceId && styles.chipActive]}
+                      onPress={() => setSourceId(source.id)}>
+                      <Text style={[styles.chipText, source.id === sourceId && styles.chipTextActive]}>{source.name}</Text>
+                    </TouchableOpacity>)}</View>
+                  </View>}
+                  {!knownPatient && !isDemo() && <TouchableOpacity style={styles.textAction} onPress={() => {
+                    setEditing(true);
+                    setErrorMsg(null);
+                    setStep('patient');
+                  }}>
+                    <Text style={styles.chipTextActive}>Изменить данные пациента</Text>
+                  </TouchableOpacity>}
                 </View>
               </View>
             )}
@@ -871,6 +1076,9 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
                   ) : null}
                 </View>
 
+                <TouchableOpacity onPress={handleReset} disabled={isSubmitting} style={styles.chip}>
+                  <Text style={styles.chipText}>Новая запись</Text>
+                </TouchableOpacity>
                 {appointment.status !== 'CANCELLED' && (
                   <TouchableOpacity
                     style={styles.secondaryDangerBtn}
@@ -895,11 +1103,11 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
         <View style={styles.bottomBar}>
           {step === 'slot' && (
             <TouchableOpacity
-              style={[styles.primaryBtn, !selectedSlot && styles.btnDisabled]}
-              disabled={!selectedSlot}
+              style={[styles.primaryBtn, (!selectedSlot || loading) && styles.btnDisabled]}
+              disabled={!selectedSlot || loading}
               onPress={handleOpenPatientForm}
             >
-              <Text style={styles.primaryBtnText}>Далее к данным</Text>
+              <Text style={styles.primaryBtnText}>{quick ? 'Проверить запись' : 'Продолжить'}</Text>
             </TouchableOpacity>
           )}
 
@@ -907,7 +1115,7 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
             <TouchableOpacity
               style={styles.primaryBtn}
               onPress={() => {
-                if (validatePatientForm()) setStep('confirm');
+                if (isDemo() || validatePatientForm()) setStep('confirm');
               }}
             >
               <Text style={styles.primaryBtnText}>К подтверждению</Text>
@@ -918,17 +1126,17 @@ export default function BookingScreen({ onBack }: BookingScreenProps) {
             <TouchableOpacity
               style={[styles.primaryBtn, isSubmitting && styles.btnDisabled]}
               disabled={isSubmitting}
-              onPress={handleConfirmBooking}
+              onPress={uncertain ? onBack : handleConfirmBooking}
             >
               <Text style={styles.primaryBtnText}>
-                {isSubmitting ? 'Сохраняем...' : 'Подтвердить запись'}
+                {uncertain ? 'К моим записям' : isSubmitting ? 'Проверяем и записываем…' : knownPatient ? 'Записать в тестовую МИС' : 'Подтвердить запись'}
               </Text>
             </TouchableOpacity>
           )}
 
           {step === 'result' && (
-            <TouchableOpacity style={styles.primaryBtn} onPress={handleReset}>
-              <Text style={styles.primaryBtnText}>Новая запись</Text>
+            <TouchableOpacity style={styles.primaryBtn} disabled={isSubmitting} onPress={onBack}>
+              <Text style={styles.primaryBtnText}>К моим записям</Text>
             </TouchableOpacity>
           )}
         </View>

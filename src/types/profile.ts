@@ -9,11 +9,18 @@ export interface ProfileClinic {
 }
 
 export interface ProfileVisit {
+  readOnly?: boolean;
+  journalState?: string;
   id: string;
   status: 'upcoming' | 'completed' | 'cancelled';
   branchId: string;
   serviceId: string;
   staffId: string;
+  protocol?: { template: string; findings: string; plan: string; start?: string };
+  completedTasks?: string[];
+  reminders?: Record<string, string>;
+  question?: string;
+  moved?: boolean;
   durationSeconds: number;
   date: string;
   time: string;

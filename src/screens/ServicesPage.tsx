@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -21,7 +22,7 @@ import {
 } from 'lucide-react-native';
 import { colors } from '../theme';
 import styles from './styles/ServicesPage.styles';
-import { bookingService } from '../services/bookingService';
+import { getBookingService } from '../services/bookingService';
 import type { BranchDto, ServiceDto, StaffDto } from '../types/booking';
 
 type ServicesPageProps = {
@@ -34,7 +35,6 @@ const categories = [
   { id: 'diagnostics', title: 'Диагностика', subtitle: 'МРТ, УЗИ, анализы', icon: Microscope },
   { id: 'labs', title: 'Лаборатория', subtitle: 'Сдать и получить анализы', icon: TestTube2 },
   { id: 'branches', title: 'Филиалы', subtitle: 'Адреса и расписание', icon: Building2 },
-  { id: 'patients', title: 'Пациенты', subtitle: 'Карточки и документы', icon: UserRound },
 ] as const;
 
 export default function ServicesPage({ onBack }: ServicesPageProps) {
@@ -46,26 +46,30 @@ export default function ServicesPage({ onBack }: ServicesPageProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const visibleCategories = categories.filter((item) =>
-    `${item.title} ${item.subtitle}`.toLowerCase().includes(query.trim().toLowerCase())
-  );
+  const visibleCategories = query.trim() ? [] : categories;
 
   useEffect(() => {
     let active = true;
 
     void (async () => {
       try {
-        const branchList = await bookingService.getBranches();
+        const branchList = await getBookingService().getBranches();
         if (!active) return;
         setBranches(branchList);
 
-        const [serviceLists, staffLists] = await Promise.all([
-          Promise.all(branchList.map((branch) => bookingService.getServices(branch.id))),
-          Promise.all(branchList.map((branch) => bookingService.getStaff(branch.id))),
-        ]);
-        if (!active) return;
-        setServices(serviceLists.flat());
-        setStaff(staffLists.flat());
+        // The proxy serializes requests. Avoid filling its queue after leaving the catalog.
+        for (const branch of branchList) {
+          if (!active) break;
+          const result = await Promise.allSettled([
+            getBookingService().getServices(branch.id),
+            getBookingService().getStaff(branch.id),
+          ]);
+          if (!active) break;
+          const [services, doctors] = result;
+          if (services.status === 'fulfilled') setServices(old => old.concat(services.value));
+          if (doctors.status === 'fulfilled') setStaff(old => old.concat(doctors.value));
+          if (result.some(r => r.status === 'rejected')) setError('Часть каталога недоступна. Показаны загруженные данные.');
+        }
       } catch (loadError) {
         if (active) {
           setError(loadError instanceof Error ? loadError.message : 'Не удалось загрузить каталог.');
@@ -80,6 +84,9 @@ export default function ServicesPage({ onBack }: ServicesPageProps) {
     };
   }, []);
 
+  const book = (branchId: string, serviceId?: string, staffId?: string) => {
+    router.replace({ pathname: '/appointment', params: { branchId, serviceId, staffId } });
+  };
   const normalizedQuery = query.trim().toLowerCase();
 
   const visibleServices = useMemo(() => {
@@ -134,7 +141,7 @@ export default function ServicesPage({ onBack }: ServicesPageProps) {
         <Search size={20} color={colors.muted} />
         <TextInput
           value={query}
-          onChangeText={setQuery}
+          onChangeText={value => { setQuery(value); setSelected(null); }}
           placeholder="Специалист, услуга или филиал"
           placeholderTextColor={colors.muted}
           style={styles.searchInput}
@@ -148,7 +155,6 @@ export default function ServicesPage({ onBack }: ServicesPageProps) {
 
       <ScrollView
         contentContainerStyle={styles.content}
-        scrollEnabled={false}
         bounces={false}
         overScrollMode="never"
         showsVerticalScrollIndicator={false}
@@ -170,7 +176,7 @@ export default function ServicesPage({ onBack }: ServicesPageProps) {
           {loading ? <ActivityIndicator color={colors.surface} /> : null}
         </View>
 
-        <Text style={styles.sectionTitle}>Категории</Text>
+        {!normalizedQuery && <Text style={styles.sectionTitle}>Категории</Text>}
         <View style={styles.grid}>
           {visibleCategories.map(({ id, title, subtitle, icon: Icon }) => {
             const active = selected === id;
@@ -197,33 +203,33 @@ export default function ServicesPage({ onBack }: ServicesPageProps) {
           })}
         </View>
 
-        {(selected || normalizedQuery) && !loading && (
+        {(selected || normalizedQuery) && (
           <View style={styles.resultsSection}>
             <Text style={styles.sectionTitle}>
-              {selected === 'doctors'
+              {normalizedQuery && !selected ? 'Результаты поиска' : selected === 'doctors'
                 ? 'Специалисты'
                 : selected === 'branches'
                   ? 'Филиалы'
                   : 'Услуги'}
             </Text>
 
-            {selected === 'doctors' &&
+            {(selected === 'doctors' || (!selected && normalizedQuery)) &&
               visibleStaff.map((item) => (
-                <View key={`${item.branchId}-${item.id}`} style={styles.resultCard}>
+                <Pressable accessibilityRole="button" onPress={() => book(item.branchId, undefined, item.id)} key={`${item.branchId}-${item.id}`} style={styles.resultCard}>
                   <View style={styles.resultIcon}>
                     <UserRound size={20} color={colors.accent} />
                   </View>
                   <View style={styles.resultText}>
                     <Text style={styles.resultTitle}>{item.fullName}</Text>
-                    <Text style={styles.resultMeta}>{item.roleTitle || 'Специалист'}</Text>
+                    <Text style={styles.resultMeta}>{item.roleTitle || 'Специалист'} · {branches.find(b => b.id === item.branchId)?.name}</Text>
                   </View>
                   <ChevronRight size={18} color={colors.muted} />
-                </View>
+                </Pressable>
               ))}
 
-            {selected === 'branches' &&
+            {(selected === 'branches' || (!selected && normalizedQuery)) &&
               visibleBranches.map((item) => (
-                <View key={item.id} style={styles.resultCard}>
+                <Pressable accessibilityRole="button" onPress={() => book(item.id)} key={item.id} style={styles.resultCard}>
                   <View style={styles.resultIcon}>
                     <Building2 size={20} color={colors.accent} />
                   </View>
@@ -232,7 +238,7 @@ export default function ServicesPage({ onBack }: ServicesPageProps) {
                     {item.address ? <Text style={styles.resultMeta}>{item.address}</Text> : null}
                   </View>
                   <ChevronRight size={18} color={colors.muted} />
-                </View>
+                </Pressable>
               ))}
 
             {(selected === 'services' ||
@@ -240,35 +246,27 @@ export default function ServicesPage({ onBack }: ServicesPageProps) {
               selected === 'labs' ||
               (!selected && normalizedQuery)) &&
               visibleServices.map((item) => (
-                <View key={`${item.branchId}-${item.id}`} style={styles.resultCard}>
+                <Pressable accessibilityRole="button" onPress={() => book(item.branchId, item.id)} key={`${item.branchId}-${item.id}`} style={styles.resultCard}>
                   <View style={styles.resultIcon}>
                     <HeartPulse size={20} color={colors.accent} />
                   </View>
                   <View style={styles.resultText}>
                     <Text style={styles.resultTitle}>{item.title}</Text>
                     <Text style={styles.resultMeta}>
-                      {item.durationMin} мин.
+                      {item.durationMin} мин. · {branches.find(b => b.id === item.branchId)?.name}
                     </Text>
                   </View>
                   <Text style={styles.resultPrice}>
                     {item.priceKzt.toLocaleString('ru-KZ')} ₸
                   </Text>
-                </View>
+                </Pressable>
               ))}
 
-            {selected === 'patients' && (
-              <View style={styles.emptyState}>
-                <UserRound size={28} color={colors.muted} />
-                <Text style={styles.emptyTitle}>Карточки пациентов недоступны</Text>
-                <Text style={styles.emptySubtitle}>
-                  Для этого раздела нужна авторизованная запись
-                </Text>
-              </View>
-            )}
+
           </View>
         )}
 
-        {visibleCategories.length === 0 && (
+        {!loading && !error && (selected === 'branches' ? !visibleBranches.length : selected === 'doctors' ? !visibleStaff.length : selected ? !visibleServices.length : !!normalizedQuery && !visibleServices.length && !visibleBranches.length && !visibleStaff.length) && (
           <View style={styles.emptyState}>
             <Search size={28} color={colors.muted} />
             <Text style={styles.emptyTitle}>Ничего не найдено</Text>

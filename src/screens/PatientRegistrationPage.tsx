@@ -109,7 +109,6 @@ function OptionsModal({
           <Text style={styles.modalTitle}>{title}</Text>
           <ScrollView
             keyboardShouldPersistTaps="handled"
-            scrollEnabled={false}
             bounces={false}
             overScrollMode="never"
             showsVerticalScrollIndicator={false}
@@ -317,7 +316,6 @@ export default function PatientRegistrationPage({
         contentContainerStyle={styles.content}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
-        scrollEnabled={false}
         bounces={false}
         overScrollMode="never"
         showsVerticalScrollIndicator={false}

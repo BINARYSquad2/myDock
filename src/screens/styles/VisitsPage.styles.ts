@@ -6,7 +6,7 @@ export default StyleSheet.create({
   title: { color: colors.text, fontSize: 28, lineHeight: 34, fontWeight: '800' },
   subtitle: { color: colors.muted, fontSize: 14, marginTop: 5, marginBottom: 20 },
   segment: {
-    height: 48,
+    minHeight: 52,
     borderRadius: 14,
     backgroundColor: colors.borderSubtle,
     padding: 4,
@@ -43,9 +43,9 @@ export default StyleSheet.create({
   },
   visitText: { flex: 1, paddingLeft: 12 },
   visitTitle: { color: colors.text, fontSize: 15, lineHeight: 20, fontWeight: '800' },
-  visitMeta: { color: colors.accent, fontSize: 12, lineHeight: 17, marginTop: 2 },
+  visitMeta: { color: colors.accent, fontSize: 13, lineHeight: 18, marginTop: 4 },
   visitDetails: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
-  visitDetailText: { color: colors.muted, fontSize: 12 },
+  visitDetailText: { color: colors.text, fontSize: 13, flexShrink: 1 },
   emptyCard: {
     minHeight: 300,
     marginTop: 18,
@@ -80,7 +80,7 @@ export default StyleSheet.create({
     textAlign: 'center',
   },
   primaryButton: {
-    height: 52,
+    minHeight: 52,
     borderRadius: 14,
     backgroundColor: colors.accent,
     flexDirection: 'row',

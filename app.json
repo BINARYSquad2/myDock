@@ -1,6 +1,7 @@
 {
   "expo": {
     "name": "myDock",
+    "scheme": "mydock",
     "slug": "myDock",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -22,7 +23,9 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-router",
+      "expo-notifications"
     ]
   }
 }

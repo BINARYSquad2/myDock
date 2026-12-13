@@ -1,3 +1,4 @@
+import { isDemo } from '../../services/authService';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -8,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { CalendarDays, Clock3 } from 'lucide-react-native';
-import { bookingService } from '../../services/bookingService';
+import { getBookingService } from '../../services/bookingService';
 import type {
   AppointmentRecordDto,
   SlotDto,
@@ -39,7 +40,7 @@ export default function RescheduleVisitScreen({ visit, onBack, onSaved }: Props)
 
   useEffect(() => {
     const requestId = ++requestSequence.current;
-    bookingService.getSlots(
+    getBookingService().getSlots(
       visit.branchId,
       visit.serviceId,
       visit.staffId,
@@ -61,6 +62,8 @@ export default function RescheduleVisitScreen({ visit, onBack, onSaved }: Props)
   }, [selectedDate, visit]);
 
   const changeDate = (date: string) => {
+    if (date === selectedDate) return;
+    setSlots([]);
     setSelectedDate(date);
     setSelectedSlot(null);
     setLoading(true);
@@ -71,6 +74,7 @@ export default function RescheduleVisitScreen({ visit, onBack, onSaved }: Props)
     { label: 'Завтра', value: getAlmatyDateIso(1) },
     { label: 'Через 2 дня', value: getAlmatyDateIso(2) },
     { label: 'Через 3 дня', value: getAlmatyDateIso(3) },
+    ...(!isDemo() ? Array.from({ length: 10 }, (_, i) => ({ label: 'Через ' + (i+4) + (i === 0 ? ' дня' : ' дней'), value: getAlmatyDateIso(i+4) })) : []),
   ];
 
   const confirmReschedule = async () => {
@@ -78,7 +82,16 @@ export default function RescheduleVisitScreen({ visit, onBack, onSaved }: Props)
     setSubmitting(true);
     setError('');
     try {
-      const updated = await bookingService.rescheduleAppointment(
+      if (!isDemo()) {
+        const available = await getBookingService().getSlots(visit.branchId, visit.serviceId, visit.staffId,
+          selectedSlot.date, visit.durationSeconds);
+        if (isPastAlmatySlot(selectedSlot.date, selectedSlot.time) || !available.some(s => s.time === selectedSlot.time && s.date === selectedSlot.date)) {
+          setSelectedSlot(null);
+          setSlots(available.filter(s => !isPastAlmatySlot(s.date, s.time)));
+          throw new Error('Это окно уже недоступно. Выберите другое время.');
+        }
+      }
+      const updated = await getBookingService().rescheduleAppointment(
         visit.id,
         visit.staffId,
         visit.serviceId,
@@ -106,13 +119,13 @@ export default function RescheduleVisitScreen({ visit, onBack, onSaved }: Props)
       </View>
 
       <Text style={styles.sectionTitle}>Выберите новую дату</Text>
-      <View style={styles.dateRow}>
+      <ScrollView horizontal contentContainerStyle={styles.dateRow}>
         {dateOptions.map((option) => (
           <Pressable
             key={option.value}
             accessibilityRole="button"
             accessibilityState={{ selected: selectedDate === option.value }}
-            onPress={() => changeDate(option.value)}
+            disabled={submitting} onPress={() => changeDate(option.value)}
             style={[
               styles.dateOption,
               selectedDate === option.value && styles.dateOptionSelected,
@@ -133,7 +146,7 @@ export default function RescheduleVisitScreen({ visit, onBack, onSaved }: Props)
             <Text style={styles.dateValue}>{displayDate(option.value)}</Text>
           </Pressable>
         ))}
-      </View>
+      </ScrollView>
 
       <Text style={styles.sectionTitle}>Свободное время</Text>
       {loading ? (
@@ -149,7 +162,6 @@ export default function RescheduleVisitScreen({ visit, onBack, onSaved }: Props)
         <ScrollView
           horizontal
           contentContainerStyle={styles.slotRow}
-          scrollEnabled={false}
           bounces={false}
           overScrollMode="never"
           showsHorizontalScrollIndicator={false}
@@ -187,7 +199,7 @@ export default function RescheduleVisitScreen({ visit, onBack, onSaved }: Props)
       <View style={styles.actions}>
         <Pressable
           accessibilityRole="button"
-          onPress={onBack}
+          disabled={submitting} onPress={onBack}
           style={styles.secondaryButton}
         >
           <Text style={styles.secondaryButtonText}>Назад</Text>
@@ -229,7 +241,7 @@ const styles = StyleSheet.create({
   },
   dateRow: { flexDirection: 'row', gap: 7, marginBottom: 18 },
   dateOption: {
-    flex: 1,
+    minWidth: 105,
     minHeight: 78,
     alignItems: 'center',
     justifyContent: 'center',

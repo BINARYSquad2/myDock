@@ -1,7 +1,8 @@
+import { testStand } from '../services/apiBase';
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CalendarPlus, HeartPulse, LockKeyhole } from 'lucide-react-native';
+import { CalendarPlus, HeartPulse, ClipboardCheck, ArrowRight } from 'lucide-react-native';
 import { colors } from '../theme';
 import styles from './styles/WelcomePage.styles';
 
@@ -9,19 +10,17 @@ type WelcomePageProps = {
   onGuestAccess: () => void;
   onFirstAppointment: () => void;
   onLogin: () => void;
-  onRegister: () => void;
 };
 
 export default function WelcomePage({
   onGuestAccess,
   onFirstAppointment,
   onLogin,
-  onRegister,
 }: WelcomePageProps) {
   return (
-    <SafeAreaView edges={['top']} style={styles.container}>
+    <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
       <StatusBar style="dark" />
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.brandRow}>
           <View style={styles.brandIcon}>
             <HeartPulse size={26} color={colors.surface} />
@@ -31,10 +30,10 @@ export default function WelcomePage({
 
         <View style={styles.hero}>
           <View style={styles.heroDecoration} />
-          <Text style={styles.eyebrow}>Цифровая медицина</Text>
-          <Text style={styles.title}>Забота о вашем здоровье в одном приложении</Text>
+          <Text style={styles.eyebrow}>{testStand ? 'MyDoc · тестовый стенд' : 'Цифровая медицина'}</Text>
+          <Text style={styles.title}>От записи к врачу до плана лечения</Text>
           <Text style={styles.subtitle}>
-            Записывайтесь к специалистам, следите за визитами и храните медицинскую информацию безопасно
+            Выберите клинику, сохраните рекомендации врача и отмечайте выполненное.
           </Text>
         </View>
 
@@ -42,13 +41,13 @@ export default function WelcomePage({
           <View style={styles.featureIcon}>
             <CalendarPlus size={20} color={colors.accent} />
           </View>
-          <Text style={styles.featureText}>Быстрая запись на прием</Text>
+          <Text style={styles.featureText}>Запись с сохранением черновика</Text>
         </View>
         <View style={styles.featureRow}>
           <View style={styles.featureIcon}>
-            <LockKeyhole size={20} color={colors.secondary} />
+            <ClipboardCheck size={20} color={colors.secondary} />
           </View>
-          <Text style={styles.featureText}>Защищенные персональные данные</Text>
+          <Text style={styles.featureText}>План лечения и напоминания</Text>
         </View>
 
         <View style={styles.actions}>
@@ -61,7 +60,8 @@ export default function WelcomePage({
               pressed && styles.pressed,
             ]}
           >
-            <Text style={styles.primaryButtonText}>Записаться на прием</Text>
+            <Text style={styles.primaryButtonText}>{testStand ? 'Записаться на приём' : 'Записаться впервые'}</Text>
+            <ArrowRight color={colors.surface} size={20}/>
           </Pressable>
 
           <Pressable
@@ -73,18 +73,7 @@ export default function WelcomePage({
               pressed && styles.pressed,
             ]}
           >
-            <Text style={styles.secondaryButtonText}>У меня есть аккаунт</Text>
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            onPress={onRegister}
-            style={({ pressed }) => [
-              styles.registerLink,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.registerLinkText}>Создать карточку пациента</Text>
+            <Text style={styles.secondaryButtonText}>Войти в аккаунт</Text>
           </Pressable>
         </View>
 
@@ -97,12 +86,12 @@ export default function WelcomePage({
             pressed && styles.pressed,
           ]}
         >
-          <Text style={styles.guestButtonText}>Продолжить без входа</Text>
+          <Text style={styles.guestButtonText}>Демо-режим</Text>
         </Pressable>
         <Text style={styles.guestNotice}>
-          Гостевой режим: только демонстрационные данные
+          Пациент или врач · без входа и отправки данных
         </Text>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }

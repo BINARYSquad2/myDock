@@ -11,6 +11,48 @@ import (
 	"time"
 )
 
+func fixtureAuth(g *greenAPIClient, secret []byte) *localAuthService {
+	auth := newLocalAuthService(g, secret)
+	auth.phones = map[string]string{"patient": "77001234567", "doctor": "77001234567"}
+	auth.passwords = map[string]string{"patient": "local-only"}
+	return auth
+}
+
+func TestScopedMobileSession(t *testing.T) {
+	auth := fixtureAuth(nil, []byte("test-only"))
+	auth.doctorID = "222"
+	auth.branches = map[string]bool{"1": true}
+	for _, role := range []string{"patient", "doctor"} {
+		auth.registerSession(authSessionResponse{Token: role, User: authUser{Role: role}})
+	}
+	bad := httptest.NewRecorder()
+	auth.handleLogin(bad, []byte(`{"phone":"77001234567","password":"wrong","role":"patient"}`))
+	if bad.Code != http.StatusUnauthorized {
+		t.Fatal("invalid credentials accepted")
+	}
+	auth.rememberAppointment("patient", []byte(`{"IsSuccess":true,"Data":{"id":26}}`))
+	for _, c := range []struct {
+		role, method, path string
+		want               bool
+	}{
+		{"patient", "PATCH", "appointments/26", true},
+		{"patient", "DELETE", "appointments/27", false},
+		{"doctor", "DELETE", "appointments/26", false},
+		{"patient", "GET", "journal?day=2026-12-14&master_id=222&branch_id=1", false},
+		{"doctor", "GET", "journal?day=2026-12-14&master_id=222&branch_id=1", true},
+		{"doctor", "GET", "journal?day=2026-12-14&master_id=222&branch_id=2", false},
+		{"doctor", "GET", "journal?day=2026-12-14&master_id=222&branch_id=1&branch_id=2", false},
+		{"doctor", "GET", "journal?day=2026-12-14&master_id=223&branch_id=1", false},
+		{"patient", "GET", "patients", false},
+	} {
+		req := httptest.NewRequest(c.method, "/api/"+c.path, nil)
+		req.Header.Set("Authorization", c.role)
+		if auth.authorize(req) != c.want {
+			t.Errorf("wrong access for %+v", c)
+		}
+	}
+}
+
 func TestLocalAuthRequiresDevelopmentEnvironment(t *testing.T) {
 	t.Setenv("AUTH_MODE", "local")
 	t.Setenv("APP_ENV", "production")
@@ -45,7 +87,7 @@ func TestAuthRouteIsDevOnlyAndDoesNotRequireBackendAPIKey(t *testing.T) {
 		t.Fatalf("disabled auth status = %d, want %d", disabled.Code, http.StatusServiceUnavailable)
 	}
 
-	handler.auth = newLocalAuthService(nil, []byte("test-secret"))
+	handler.auth = fixtureAuth(nil, []byte("test-secret"))
 	enabled := httptest.NewRecorder()
 	handler.ServeHTTP(enabled, httptest.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader(
 		`{"phone":"+7 700 123 45 67","password":"local-only","role":"patient"}`,
@@ -56,9 +98,9 @@ func TestAuthRouteIsDevOnlyAndDoesNotRequireBackendAPIKey(t *testing.T) {
 }
 
 func TestLocalPasswordLoginReturnsExplicitStubSession(t *testing.T) {
-	auth := newLocalAuthService(nil, []byte("test-secret"))
+	auth := fixtureAuth(nil, []byte("test-secret"))
 	request := httptest.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader(
-		`{"phone":"+7 (700) 123-45-67","password":"any-local-password","role":"patient"}`,
+		`{"phone":"+7 (700) 123-45-67","password":"local-only","role":"patient"}`,
 	))
 	recorder := httptest.NewRecorder()
 
@@ -83,7 +125,7 @@ func TestLocalPasswordLoginReturnsExplicitStubSession(t *testing.T) {
 }
 
 func TestLocalPasswordLoginRegistersRawAuthorizationSession(t *testing.T) {
-	auth := newLocalAuthService(nil, []byte("test-secret"))
+	auth := fixtureAuth(nil, []byte("test-secret"))
 	loginRecorder := httptest.NewRecorder()
 	auth.serveHTTP(loginRecorder, httptest.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader(
 		`{"phone":"+7 700 123 45 67","password":"local-only","role":"patient"}`,
@@ -138,7 +180,7 @@ func TestDoctorOTPUsesGreenAPIAndIsSingleUse(t *testing.T) {
 	if err != nil {
 		t.Fatalf("newGreenAPIClient() error = %v", err)
 	}
-	auth := newLocalAuthService(greenAPI, []byte("test-secret"))
+	auth := fixtureAuth(greenAPI, []byte("test-secret"))
 	request := httptest.NewRequest(http.MethodPost, "/api/auth/otp/request", strings.NewReader(
 		`{"phone":"+7 (700) 123-45-67","role":"doctor"}`,
 	))
@@ -182,7 +224,7 @@ func TestDoctorOTPUsesGreenAPIAndIsSingleUse(t *testing.T) {
 }
 
 func TestDoctorOTPLocksAfterAttemptsAndRejectsExpiredChallenges(t *testing.T) {
-	auth := newLocalAuthService(nil, []byte("test-secret"))
+	auth := fixtureAuth(nil, []byte("test-secret"))
 	const challengeID = "known-challenge"
 	auth.challenges[challengeID] = otpChallenge{
 		phone:     "77001234567",
@@ -234,7 +276,7 @@ func TestGreenAPIErrorDoesNotExposeURLToken(t *testing.T) {
 	if err != nil {
 		t.Fatalf("newGreenAPIClient() error = %v", err)
 	}
-	auth := newLocalAuthService(greenAPI, []byte("test-secret"))
+	auth := fixtureAuth(greenAPI, []byte("test-secret"))
 	request := httptest.NewRequest(http.MethodPost, "/api/auth/otp/request", strings.NewReader(
 		`{"phone":"+7 700 123 45 67","role":"doctor"}`,
 	))

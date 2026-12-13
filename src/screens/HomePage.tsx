@@ -1,16 +1,13 @@
-import React from 'react';
+import { useEffect, useState } from 'react';
+import { router } from 'expo-router';
+import { readDraft, type BookingTarget } from '../services/bookingDraft';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import {
-  ArrowRight,
-  Building2,
-  CalendarPlus,
-  CreditCard,
-  FileText,
-  HeartPulse,
-  Search,
-  Stethoscope,
-} from 'lucide-react-native';
+import { BellRing, FileClock, ArrowRight, Building2, CalendarDays, CalendarPlus, ChevronRight, ClipboardCheck, MapPin, Search } from 'lucide-react-native';
 import { colors } from '../theme';
+import { tasksFor } from '../services/carePlan';
+import { isoDate } from '../services/appointmentStore';
+import { getAlmatyDateIso, isPastAlmatySlot } from '../utils/almatyTime';
+import { useVisits } from './VisitTools';
 import styles from './styles/HomePage.styles';
 
 type HomePageProps = {
@@ -21,167 +18,91 @@ type HomePageProps = {
   onOpenServices: () => void;
 };
 
-export default function HomePage({
-  demoMode = false,
-  onBookAppointment,
-  onOpenVisits,
-  onOpenHistory,
-  onOpenServices,
-}: HomePageProps) {
-  return (
-    <ScrollView
-      contentContainerStyle={styles.content}
-      scrollEnabled={false}
-      bounces={false}
-      overScrollMode="never"
-      showsVerticalScrollIndicator={false}
-    >
-      {demoMode ? (
-        <View accessibilityRole="alert" style={styles.localStubNotice}>
-          <Text style={styles.localStubTitle}>Локальный демо-режим</Text>
-          <Text style={styles.localStubText}>
-            Вход не проверяет аккаунт, а данные на экране демонстрационные.
-          </Text>
-        </View>
-      ) : null}
-
-      <View style={styles.heroCard}>
-        <View style={styles.heroText}>
-          <Text style={styles.heroEyebrow}>MyDoc</Text>
-          <Text style={styles.heroTitle}>Забота о здоровье начинается здесь</Text>
-          <Text style={styles.heroSubtitle}>
-            Запись к врачу, визиты и медицинские документы в одном приложении
-          </Text>
-        </View>
-        <View style={styles.heroIcon}>
-          <HeartPulse size={38} color={colors.surface} strokeWidth={1.8} />
-        </View>
+export default function HomePage({ demoMode, onBookAppointment, onOpenVisits, onOpenHistory, onOpenServices }: HomePageProps) {
+  const { visits, loading, error, refresh } = useVisits();
+  const [draft, setDraft] = useState<BookingTarget>();
+  useEffect(() => { void readDraft().then(setDraft).catch(() => {}); }, []);
+  const next = visits.find(v => v.status === 'upcoming' && !isPastAlmatySlot(isoDate(v), v.time));
+  const tasks = visits.flatMap(v => tasksFor(v).map(t => ({ ...t, done: v.completedTasks?.includes(t.id), reminder: !!v.reminders?.[t.id], visit: v.id })));
+  const completed = tasks.filter(t => t.done).length;
+  const today = tasks.filter(task => task.day === getAlmatyDateIso())
+    .sort((a,b) => (a.time ?? '09:00').localeCompare(b.time ?? '09:00'));
+  const upcoming = tasks.filter(t => !t.done && t.day && t.day >= getAlmatyDateIso())
+    .sort((a, b) => (a.day + (a.time ?? '')).localeCompare(b.day + (b.time ?? '')))[0];
+  const day = next && (isoDate(next) === getAlmatyDateIso() ? 'Сегодня' :
+    isoDate(next) === getAlmatyDateIso(1) ? 'Завтра' : next.date);
+  return <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    {!!error && <Pressable onPress={refresh}><Text style={styles.meta}>{error}</Text></Pressable>}
+    <Pressable accessibilityRole="button" onPress={next ? onOpenVisits : onBookAppointment}
+      style={({ pressed }) => [styles.heroCard, pressed && styles.pressed]}>
+      <View style={styles.halo} />
+      <View style={styles.line}>
+        <CalendarDays color={colors.surface} size={19} />
+        <Text style={styles.kicker}>Ближайший визит</Text>
+        {demoMode && <Text style={styles.badge}>ДЕМО</Text>}
       </View>
-
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Быстрые действия</Text>
+      <Text style={styles.heroTitle}>{next ? day + ' · ' + next.time : loading ? 'Обновляем записи…' : 'Выберите время приёма'}</Text>
+      <Text style={styles.heroBody}>{next ? next.service : 'Найдите врача и свободное время в удобном филиале'}</Text>
+      {next && <Text style={styles.doctor}>{next.doctor}</Text>}
+      <View style={styles.footer}>
+        {next && <MapPin size={16} color={colors.surface}/>}
+        <Text style={styles.kicker}>{next?.clinic ?? 'Записаться на приём'}</Text>
+        <ArrowRight size={20} color={colors.surface}/>
       </View>
+    </Pressable>
 
-      <View style={styles.quickGrid}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={onBookAppointment}
-          style={({ pressed }) => [styles.quickCard, styles.quickCardPrimary, pressed && styles.pressed]}
-        >
-          <View style={[styles.quickIcon, styles.quickIconWhite]}>
-            <CalendarPlus size={22} color={colors.accent} />
-          </View>
-          <Text style={[styles.quickTitle, styles.quickTitlePrimary]}>Записаться</Text>
-          <Text style={[styles.quickSubtitle, styles.quickSubtitlePrimary]}>Врач и время</Text>
-          <ArrowRight size={18} color={colors.surface} style={styles.quickArrow} />
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={onOpenVisits}
-          style={({ pressed }) => [styles.quickCard, pressed && styles.pressed]}
-        >
-          <View style={[styles.quickIcon, styles.quickIconGreen]}>
-            <Stethoscope size={24} color={colors.secondary} />
-          </View>
-          <Text style={styles.quickTitle}>Мои записи</Text>
-          <Text style={styles.quickSubtitle}>Предстоящие приемы</Text>
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={onOpenServices}
-          style={({ pressed }) => [styles.quickCard, pressed && styles.pressed]}
-        >
-          <View style={[styles.quickIcon, styles.quickIconBlue]}>
-            <Search size={23} color={colors.accent} />
-          </View>
-          <Text style={styles.quickTitle}>Специалисты</Text>
-          <Text style={styles.quickSubtitle}>Поиск по услугам</Text>
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={onOpenHistory}
-          style={({ pressed }) => [styles.quickCard, pressed && styles.pressed]}
-        >
-          <View style={[styles.quickIcon, styles.quickIconYellow]}>
-            <FileText size={22} color={colors.warning} />
-          </View>
-          <Text style={styles.quickTitle}>Результаты</Text>
-          <Text style={styles.quickSubtitle}>Анализы и документы</Text>
-        </Pressable>
+    {draft && <Pressable accessibilityRole="button" style={({ pressed }) => [styles.draft, pressed && styles.pressed]}
+      onPress={() => router.replace(draft.uncertain ? '/appointment' : '/appointment?resume=1')}>
+      <FileClock size={22} color={colors.accent}/>
+      <View style={styles.grow}>
+        <Text style={styles.title}>{draft.uncertain ? 'Уточните статус в клинике' : 'Продолжить запись'}</Text>
+        <Text style={styles.meta}>{draft.date.split('-').reverse().join('.')} · {draft.time} · {draft.uncertain ? 'Нет ответа' : 'Черновик на 24 часа'}</Text>
       </View>
+      <ChevronRight size={20} color={colors.muted}/>
+    </Pressable>}
 
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Ближайший визит</Text>
-        <Pressable accessibilityRole="button" onPress={onOpenVisits}>
-          <Text style={styles.sectionLink}>Все записи</Text>
-        </Pressable>
-      </View>
-
-      <Pressable
-        accessibilityRole="button"
-        onPress={onOpenVisits}
-        style={({ pressed }) => [styles.visitCard, pressed && styles.pressed]}
-      >
-        <View style={styles.visitIcon}>
-          <CalendarPlus size={22} color={colors.accent} />
-        </View>
-        <View style={styles.visitText}>
-          <Text style={styles.visitTitle}>Записей пока нет</Text>
-          <Text style={styles.visitSubtitle}>
-            Выберите специалиста и удобное время
-          </Text>
-        </View>
-        <ArrowRight size={20} color={colors.muted} />
+    <View style={styles.actions}>
+      <Pressable accessibilityRole="button" onPress={onBookAppointment} style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+        <View style={styles.icon}><CalendarPlus color={colors.accent} size={23}/></View>
+        <Text style={styles.actionTitle}>Записаться</Text>
+        <Text style={styles.meta}>Выбрать время</Text>
       </Pressable>
+      <Pressable accessibilityRole="button" onPress={onOpenServices} style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+        <View style={[styles.icon, styles.mint]}><Search color={colors.secondary} size={23}/></View>
+        <Text style={styles.actionTitle}>Найти врача</Text>
+        <Text style={styles.meta}>Врачи и услуги</Text>
+      </Pressable>
+    </View>
 
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Медицинский кабинет</Text>
-      </View>
-
-      <View style={styles.featureList}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={onOpenHistory}
-          style={({ pressed }) => [styles.featureRow, pressed && styles.pressed]}
-        >
-          <View style={[styles.featureIcon, styles.featureIconBlue]}>
-            <FileText size={20} color={colors.accent} />
-          </View>
-          <View style={styles.featureText}>
-            <Text style={styles.featureTitle}>История и документы</Text>
-            <Text style={styles.featureSubtitle}>Результаты и заключения</Text>
-          </View>
-          <ArrowRight size={18} color={colors.muted} />
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={onOpenServices}
-          style={({ pressed }) => [styles.featureRow, pressed && styles.pressed]}
-        >
-          <View style={[styles.featureIcon, styles.featureIconGreen]}>
-            <Building2 size={20} color={colors.secondary} />
-          </View>
-          <View style={styles.featureText}>
-            <Text style={styles.featureTitle}>Филиалы и клиники</Text>
-            <Text style={styles.featureSubtitle}>Адреса и режим работы</Text>
-          </View>
-          <ArrowRight size={18} color={colors.muted} />
-        </Pressable>
-
-        <View style={styles.featureRow}>
-          <View style={[styles.featureIcon, styles.featureIconYellow]}>
-            <CreditCard size={20} color={colors.warning} />
-          </View>
-          <View style={styles.featureText}>
-            <Text style={styles.featureTitle}>Платежи и чеки</Text>
-            <Text style={styles.featureSubtitle}>Скоро появится в личном кабинете</Text>
-          </View>
+    <Text style={styles.section}>Моё здоровье</Text>
+    <Pressable accessibilityRole="button" onPress={onOpenHistory} style={({ pressed }) => [styles.plan, pressed && styles.pressed]}>
+      <View style={styles.line}>
+        <View style={[styles.icon, styles.mint]}><ClipboardCheck color={colors.secondary} size={23}/></View>
+        <View style={styles.grow}>
+          <Text style={styles.title}>{demoMode ? 'План лечения' : 'Готовые осмотры'}</Text>
+          <Text style={styles.meta}>{tasks.length ? 'Выполнено ' + completed + ' из ' + tasks.length : demoMode ? 'Протоколы и рекомендации' : 'Заключения из MyDoc'}</Text>
         </View>
+        <ChevronRight color={colors.muted} size={20}/>
       </View>
-    </ScrollView>
-  );
+      {tasks.length > 0 && <View style={styles.track}>
+        <View style={[styles.fill, { width: `${100 * completed / tasks.length}%` }]} />
+      </View>}
+      {today.length > 0 && <Text style={styles.actionTitle}>Сегодня · {today.filter(t => !t.done).length} осталось</Text>}
+      {today.map(t => <View style={styles.line} key={t.visit + ':' + t.id}>
+        <Text style={styles.time}>{t.done ? 'Готово' : t.time ?? 'В планах'}</Text>
+        <Text style={[styles.detail, styles.grow, t.done && styles.done]}>{t.title}</Text>
+        {!t.done && t.reminder && <BellRing accessibilityLabel="Напоминание включено" color={colors.secondary} size={17}/>}
+      </View>)}
+      {!today.length && tasks.length > 0 && <Text style={styles.meta}>На сегодня назначений нет</Text>}
+      {!today.length && upcoming && <Text numberOfLines={2} style={styles.detail}>{upcoming.day?.split('-').reverse().join('.')} · {upcoming.title}</Text>}
+    </Pressable>
+    <View style={styles.list}>
+      {[{ title: 'Мои записи', icon: CalendarDays, action: onOpenVisits },
+        { title: 'Клиники и услуги', icon: Building2, action: onOpenServices }].map(({ title, icon: Icon, action }) =>
+        <Pressable key={title} accessibilityRole="button" onPress={action} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+          <Icon color={colors.accent} size={20}/><Text style={[styles.title, styles.grow]}>{title}</Text><ChevronRight color={colors.muted} size={18}/>
+        </Pressable>)}
+    </View>
+    {demoMode && <Text style={styles.hint}>Демо на этом устройстве. Нажмите «Я врач», чтобы увидеть запись в расписании.</Text>}
+  </ScrollView>;
 }

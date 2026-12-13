@@ -13,13 +13,10 @@ import {
   StaffDto,
   WorktimeDto,
 } from '../types/booking';
-import { getAuthToken } from './authService';
+import { demoBooking } from './demoBooking';
+import { getAuthToken, isDemo } from './authService';
 
-const API_BASE_URL = (
-  process.env.EXPO_PUBLIC_API_URL ||
-  process.env.EXPO_PUBLIC_BOOKING_API_URL ||
-  ''
-).replace(/\/$/, '');
+import { API_BASE_URL, testStand } from './apiBase';
 
 type JsonObject = Record<string, unknown>;
 
@@ -96,7 +93,7 @@ function userFacingError(code: BookingApiError['code'], message: string): string
   if (code === 'UNAUTHORIZED') {
     return 'Сессия недействительна или истекла. Войдите снова.';
   }
-  if (code === 'API_UNAVAILABLE' && /upstream_request_failed|bad gateway/i.test(message)) {
+  if (code === 'API_UNAVAILABLE' && /gateway_offline|records_unavailable|incomplete_records|upstream_request_failed|bad gateway/i.test(message)) {
     return 'MyDoc API временно недоступен. Попробуйте позже.';
   }
   if (code === 'API_ERROR' && /rate|too many|limit/i.test(message)) {
@@ -118,7 +115,46 @@ function errorMessage(payload: unknown, fallback: string): string {
   return fallback;
 }
 
-async function request(path: string, init?: RequestInit): Promise<unknown> {
+// Cache only directory data. Availability and medical records are always fresh.
+const directory = new Map<string, { until: number; result: Promise<unknown> }>();
+let directorySession: string | null = null;
+
+export function clearDirectory() {
+  directory.clear();
+  directorySession = null;
+}
+
+export async function request(path: string, init?: RequestInit): Promise<unknown> {
+  const token = getAuthToken();
+  if (directorySession !== token) {
+    clearDirectory();
+    directorySession = token;
+  }
+  const read = !init?.method;
+  const cacheable = read && /^\/(branches|bookingservices|bookingstaff|countries|patientsources)(?:\?|$)/.test(path);
+  const cached = directory.get(path);
+  if (cacheable && cached && cached.until > Date.now()) return cached.result;
+  const result = (async () => {
+    try {
+      return await requestOnce(path, init);
+    } catch (error) {
+      if (!read || !(error instanceof BookingApiError) ||
+          !['NETWORK_ERROR', 'API_UNAVAILABLE'].includes(error.code)) throw error;
+      await new Promise(resolve => setTimeout(resolve, 700));
+      if (token !== getAuthToken()) throw error;
+      return requestOnce(path, init);
+    }
+  })();
+  if (cacheable) {
+    directory.set(path, { result, until: Date.now() + 5 * 60000 });
+    result.catch(() => {
+      if (directory.get(path)?.result === result) directory.delete(path);
+    });
+  }
+  return result;
+}
+
+async function requestOnce(path: string, init?: RequestInit): Promise<unknown> {
   if (!API_BASE_URL) {
     throw new BookingApiError(
       'API_UNAVAILABLE',
@@ -128,9 +164,13 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
 
   const authToken = getAuthToken();
   let response: Response;
+  let payload: unknown;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), init?.method ? 30000 : 14000);
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
+      signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
@@ -138,23 +178,18 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
         ...init?.headers,
       },
     });
-  } catch {
-    throw new BookingApiError(
-      'NETWORK_ERROR',
-      'Не удалось подключиться к серверу. Проверьте интернет-соединение.'
-    );
-  }
-
-  let payload: unknown;
-  try {
     payload = await response.json();
-  } catch {
-    throw new BookingApiError(
-      'API_CONTRACT',
-      'Сервер вернул ответ, который не является JSON.'
-    );
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      throw new BookingApiError('API_CONTRACT', 'Не удалось прочитать ответ сервера.');
+    }
+    throw new BookingApiError('NETWORK_ERROR', init?.method
+      ? 'Ответ не получен. Проверьте статус в клинике перед повторной отправкой.'
+      : 'Связь прервалась. Проверьте интернет и повторите попытку.');
+  } finally {
+    clearTimeout(timeout);
   }
-
+  if (authToken !== getAuthToken()) throw new BookingApiError('UNAUTHORIZED', 'Сессия завершена.');
   if (!response.ok) {
     const rawMessage = errorMessage(payload, `Ошибка сервера (${response.status}).`);
     const code = apiErrorCode(response.status, rawMessage);
@@ -237,7 +272,7 @@ function toCountries(payload: unknown): CountryDto[] {
       id: requiredString(value.id, 'countries[].id', true),
       name: requiredString(value.name, 'countries[].name'),
       code: requiredString(value.code, 'countries[].code'),
-      prefix: requiredString(value.prefix, 'countries[].prefix'),
+      prefix: requiredString(value.prefix, 'countries[].prefix', true),
     };
   });
 }
@@ -293,6 +328,7 @@ function toSlots(
     );
   }
 
+  if (date !== requestedDate || data.date === null) return [];
   const windows = requiredArray(data.slots, 'slots');
   const slots: SlotDto[] = [];
   windows.forEach((item, index) => {
@@ -501,8 +537,8 @@ export class ApiBookingService implements BookingService {
     return toBranches(await request('/branches'));
   }
 
-  async getServices(branchId: string): Promise<ServiceDto[]> {
-    const query = `branch_id=${encodeURIComponent(branchId)}`;
+  async getServices(branchId: string, staffId?: string): Promise<ServiceDto[]> {
+    const query = `branch_id=${encodeURIComponent(branchId)}` + (staffId ? '&staff_id=' + encodeURIComponent(staffId) : '');
     return toServices(await request(`/bookingservices?${query}`));
   }
 
@@ -528,7 +564,8 @@ export class ApiBookingService implements BookingService {
     serviceId: string,
     staffId: string,
     date: string,
-    durationSeconds: number
+    durationSeconds: number,
+    onDates?: (dates: string[]) => void
   ): Promise<SlotDto[]> {
     const query = [
       `branch_id=${encodeURIComponent(branchId)}`,
@@ -536,11 +573,10 @@ export class ApiBookingService implements BookingService {
       `staff_id=${encodeURIComponent(staffId)}`,
       `datetime=${encodeURIComponent(date)}`,
     ].join('&');
-    return toSlots(
-      await request(`/bookingavailability?${query}`),
-      date,
-      durationSeconds
-    );
+    const data = asObject(await request(`/bookingavailability?${query}`), 'bookingavailability');
+    const dates = Array.isArray(data.available_dates) ? data.available_dates : [];
+    onDates?.(dates.filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)).sort());
+    return toSlots(data, date, durationSeconds);
   }
 
   async getWorktime(params: {
@@ -604,12 +640,15 @@ export class ApiBookingService implements BookingService {
       time_from: input.time,
       country_id: toApiId(input.countryId, 'страны'),
       source: toApiId(input.sourceId, 'источника пациента'),
-      cl_name: input.patient.fullName.trim(),
-      cl_dob: toDateOfBirthApiFormat(input.patient.birthDate),
-      cl_sex: input.patient.sex,
-      cl_phone: phone,
-      cl_resident: 1,
-      cl_iin: input.patient.iin.replace(/\D/g, ''),
+      ...(testStand ? {} : {
+        cl_name: input.patient.fullName.trim(),
+        cl_dob: toDateOfBirthApiFormat(input.patient.birthDate),
+        cl_sex: input.patient.sex,
+        cl_phone: phone,
+        cl_resident: 1,
+        cl_need_update: 0,
+        cl_iin: input.patient.iin.replace(/\D/g, ''),
+      }),
     };
     const payload = await request('/appointments', {
       method: 'POST',
@@ -644,7 +683,7 @@ export class ApiBookingService implements BookingService {
         }),
       }
     );
-    return toAppointment(payload, { id: appointmentId, status: 'RESCHEDULED' });
+    return toAppointment(payload, { id: appointmentId, status: 'RESCHEDULED', date, time });
   }
 
   async cancelAppointment(
@@ -667,4 +706,7 @@ export class ApiBookingService implements BookingService {
   }
 }
 
-export const bookingService: BookingService = new ApiBookingService();
+const api = new ApiBookingService();
+export function getBookingService(): BookingService {
+  return isDemo() ? demoBooking : api;
+}

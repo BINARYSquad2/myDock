@@ -1,3 +1,8 @@
+import { loadVisits } from './mobileRecords';
+import { getSessionUser } from './authService';
+import { getBookingService } from './bookingService';
+import { clinics } from './demoCatalog';
+import { getSavedAppointments } from './appointmentStore';
 import type { Role } from '../screens/types';
 import type {
   ProfileDocument,
@@ -22,22 +27,7 @@ class DemoProfileService implements ProfileService {
         specialization: 'Терапия',
         rating: 4.9,
         reviewsCount: 128,
-        clinics: [
-          {
-            id: '1',
-            name: 'Тестовый центр №1',
-            address: 'Алматы, ул. Абая, 10',
-            services: ['Первичная консультация', 'Повторная консультация', 'Медицинская справка'],
-            doctors: ['Алия Иванова', 'Нурлан Садыков'],
-          },
-          {
-            id: '2',
-            name: 'Тестовый центр №2',
-            address: 'Алматы, ул. Достык, 42',
-            services: ['Консультация терапевта', 'УЗИ'],
-            doctors: ['Алия Иванова'],
-          },
-        ],
+        clinics,
         services: ['Первичная консультация', 'Повторная консультация', 'Медицинская справка'],
       };
     }
@@ -51,108 +41,48 @@ class DemoProfileService implements ProfileService {
       iinMasked: '900515••••23',
       role,
       accountConfirmed: true,
-      clinics: [
-        {
-          id: '1',
-          name: 'Тестовый центр №1',
-          address: 'Алматы, ул. Абая, 10',
-          services: ['Консультация терапевта', 'УЗИ брюшной полости'],
-          doctors: ['Алия Иванова', 'Нурлан Садыков'],
-        },
-        {
-          id: '2',
-          name: 'Тестовый центр №2',
-          address: 'Алматы, ул. Достык, 42',
-          services: ['Консультация кардиолога', 'Общий анализ'],
-          doctors: ['Марина Петрова'],
-        },
-      ],
+      clinics,
       services: [],
     };
   }
 
   async getVisits(_role: Role): Promise<ProfileVisit[]> {
-    return [
-      {
-        id: '266736',
-        status: 'upcoming',
-        branchId: '1',
-        serviceId: '10',
-        staffId: '222',
-        durationSeconds: 1800,
-        date: '18.12.2026',
-        time: '10:30',
-        doctor: 'Иванова Алия Сериковна',
-        service: 'Консультация терапевта',
-        clinic: 'Тестовый центр №1',
-        address: 'Алматы, ул. Абая, 10',
-      },
-      {
-        id: '265901',
-        status: 'completed',
-        branchId: '2',
-        serviceId: '11',
-        staffId: '243',
-        durationSeconds: 1800,
-        date: '02.12.2026',
-        time: '14:00',
-        doctor: 'Садыков Нурлан Ермекович',
-        service: 'Консультация кардиолога',
-        clinic: 'Тестовый центр №2',
-        address: 'Алматы, ул. Достык, 42',
-      },
-    ];
+    return [];
   }
 
   async getDocuments(_role: Role): Promise<ProfileDocument[]> {
-    return [
-      { id: 'DOC-1', category: 'protocol', title: 'Протокол первичного приёма', date: '02.12.2026', clinic: 'Тестовый центр №2' },
-      { id: 'DOC-2', category: 'analysis', title: 'Результаты общего анализа крови', date: '01.12.2026', clinic: 'Тестовый центр №1' },
-      { id: 'DOC-3', category: 'certificate', title: 'Справка временной нетрудоспособности', date: '28.11.2026', clinic: 'Тестовый центр №1' },
-    ];
+    return (await getSavedAppointments()).filter(v => v.protocol).map(v => ({
+      id: v.id, category: 'protocol', title: v.service, date: v.date, clinic: v.clinic,
+    }));
   }
 
   async getNotifications(_role: Role): Promise<ProfileNotification[]> {
-    return [
-      { id: 'N-1', title: 'Запись подтверждена', text: 'Приём назначен на 18 декабря в 10:30.', date: '12.12.2026 15:20', read: false },
-      { id: 'N-2', title: 'Документ готов', text: 'В личном кабинете доступен протокол приёма.', date: '02.12.2026 16:10', read: false },
-      { id: 'N-3', title: 'Напоминание о приёме', text: 'Приём состоится через 48 часов.', date: '10.12.2026 10:00', read: true },
-    ];
+    return (await getSavedAppointments()).map(v => ({
+      id: v.id, title: v.protocol ? 'Протокол готов' : v.status === 'cancelled' ? 'Запись отменена' : v.moved ? 'Запись перенесена' : 'Запись подтверждена',
+      text: v.clinic + ' · ' + v.service, date: v.date + ' · ' + v.time, read: false,
+    }));
   }
 }
 
 export const demoProfileService: ProfileService = new DemoProfileService();
 
-class UnavailableProfileService implements ProfileService {
-  private unavailable(): Error {
-    return new Error(
-      'Профиль MyDoc пока недоступен: пользовательская авторизация и API профиля не подключены.'
-    );
-  }
+export const profileService: ProfileService = {
+  async getProfile(role) {
+    const user = getSessionUser();
+    if (!user || user.role !== role) throw new Error('Войдите заново');
+    const allowed = (process.env.EXPO_PUBLIC_TEST_BRANCH_IDS ?? '').split(',').map((id: string) => id.trim());
+    const branches = await getBookingService().getBranches();
+    return {
+      id: role === 'doctor' ? process.env.EXPO_PUBLIC_TEST_DOCTOR_ID || '—' : '—',
+      fullName: role === 'doctor' ? 'Тестовый врач' : 'Тестовый пациент',
+      phone: user.phone, role, accountConfirmed: false, services: [],
+      clinics: branches.filter(c => role === 'patient' || allowed.includes(c.id))
+        .map(c => ({ ...c, address: c.address ?? '', services: [], doctors: [] })),
+    };
+  },
+  async getVisits(role) { return role === 'patient' ? loadVisits() : []; },
+  async getDocuments() { return []; },
+  async getNotifications() { return []; },
+};
 
-  getProfile(_role: Role): Promise<ProfileUser> {
-    return Promise.reject(this.unavailable());
-  }
-
-  getVisits(_role: Role): Promise<ProfileVisit[]> {
-    return Promise.reject(this.unavailable());
-  }
-
-  getDocuments(_role: Role): Promise<ProfileDocument[]> {
-    return Promise.reject(this.unavailable());
-  }
-
-  getNotifications(_role: Role): Promise<ProfileNotification[]> {
-    return Promise.reject(this.unavailable());
-  }
-}
-
-export const profileService: ProfileService =
-  process.env.EXPO_PUBLIC_ENABLE_DEMO_PROFILE === 'true'
-    ? demoProfileService
-    : new UnavailableProfileService();
-
-export const profileDataMode =
-  process.env.EXPO_PUBLIC_ENABLE_DEMO_PROFILE === 'true'
-    ? 'demo'
-    : 'unavailable';
+export const profileDataMode = process.env.EXPO_PUBLIC_ENABLE_DEMO_PROFILE === 'true' ? 'demo' : 'api';
