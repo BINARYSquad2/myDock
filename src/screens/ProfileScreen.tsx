@@ -24,7 +24,6 @@ import {
   MessageSquareText,
   Settings,
   ShieldCheck,
-  Stethoscope,
   UserRound,
 } from 'lucide-react-native';
 import {
@@ -69,8 +68,6 @@ type Section =
   | 'notifications'
   | 'settings'
   | 'privacy'
-  | 'services'
-  | 'schedule'
   | 'reviews'
   | 'reschedule';
 
@@ -271,8 +268,6 @@ export default function ProfileScreen({
   const doctorMenu: MenuItem[] = [
     { id: 'personal', title: 'Личная информация', icon: UserRound },
     { id: 'clinics', title: 'Мои филиалы', icon: Building2 },
-    { id: 'services', title: 'Мои услуги', icon: Stethoscope },
-    { id: 'schedule', title: 'Моё расписание', icon: CalendarDays },
     { id: 'reviews', title: 'Отзывы', icon: MessageSquareText },
     { id: 'notifications', title: 'Уведомления', icon: Bell },
     { id: 'settings', title: 'Настройки', icon: Settings },
@@ -362,11 +357,6 @@ export default function ProfileScreen({
     setSelectedSection(menu[index].id);
   };
 
-  const openMenuSection = (section: Section) => {
-    const index = menu.findIndex((item) => item.id === section);
-    if (index >= 0) selectMenuItem(index);
-  };
-
   const handleLogout = () => {
     Alert.alert(
       isDemo ? 'Выйти из демо-режима?' : 'Выйти из аккаунта?',
@@ -388,8 +378,6 @@ export default function ProfileScreen({
     notifications: 'Уведомления',
     settings: 'Настройки',
     privacy: 'Конфиденциальность',
-    services: 'Мои услуги',
-    schedule: 'Моё расписание',
     reviews: 'Отзывы',
     reschedule: 'Перенос записи',
   };
@@ -617,17 +605,6 @@ export default function ProfileScreen({
           ))}
         </View>
       );
-    }
-
-    if (selectedSection === 'services') {
-      return profile.services.map((service) => (
-        <View key={service} style={styles.detailRow}>
-          <View style={styles.inlineIcon}>
-            <Stethoscope size={18} color={colors.accent} />
-          </View>
-          <Text style={styles.detailValue}>{service}</Text>
-        </View>
-      ));
     }
 
     if (selectedSection === 'reviews') {
@@ -1031,38 +1008,13 @@ export default function ProfileScreen({
           </Text>
           <View style={styles.headerSpacer} />
         </View>
-      ) : (
-        <View style={styles.profileTopBar}>
-          <View>
-            <Text style={styles.headerEyebrow}>Профиль</Text>
-            <Text style={styles.profileTopSubtitle}>Личный кабинет MyDoc</Text>
-          </View>
-          <View style={styles.topActions}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Уведомления"
-              onPress={() => openMenuSection('notifications')}
-              style={styles.topActionButton}
-            >
-              <Bell size={20} color={colors.text} />
-              {notifications.some((item) => !item.read) ? (
-                <View style={styles.unreadBadge} />
-              ) : null}
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Настройки"
-              onPress={() => openMenuSection('settings')}
-              style={styles.topActionButton}
-            >
-              <Settings size={20} color={colors.text} />
-            </Pressable>
-          </View>
-        </View>
-      )}
+      ) : null}
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
+        scrollEnabled={false}
+        bounces={false}
+        overScrollMode="never"
         showsVerticalScrollIndicator={false}
       >
         {selectedSection ? (
@@ -1085,7 +1037,7 @@ export default function ProfileScreen({
               <Text style={styles.activeSectionLabel}>
                 {menu[activeMenuIndex]?.title}
               </Text>
-              <Text style={styles.gearHint}>Поверните колесо или выберите раздел</Text>
+              <Text style={styles.gearHint}>Выберите раздел</Text>
             </View>
 
             <View style={styles.wheelHost} onLayout={handleWheelLayout}>
@@ -1199,7 +1151,9 @@ export default function ProfileScreen({
                       (profileError ? 'Профиль недоступен' : 'Загрузка...')}
                   </Text>
                   <Text style={styles.centerRole}>
-                    {role === 'doctor' ? 'Врач' : 'Пациент'} · ID {profile?.id || '—'}
+                    {role === 'doctor'
+                      ? profile?.position || 'Врач'
+                      : `Пациент · ID ${profile?.id || '—'}`}
                   </Text>
                 </View>
               </View>
@@ -1249,38 +1203,6 @@ export default function ProfileScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8F8FA' },
-  headerTitleBlock: { height: 58, justifyContent: 'center', paddingHorizontal: 20 },
-  headerEyebrow: { color: colors.text, fontSize: 24, fontWeight: '800' },
-  profileTopBar: {
-    minHeight: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-  },
-  profileTopSubtitle: { color: colors.muted, fontSize: 12, marginTop: 2 },
-  topActions: { flexDirection: 'row', gap: 8 },
-  topActionButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  unreadBadge: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.danger,
-    borderWidth: 1,
-    borderColor: colors.surface,
-  },
   scrollContent: { paddingHorizontal: 16, paddingBottom: 86 },
   demoNotice: {
     alignSelf: 'center',

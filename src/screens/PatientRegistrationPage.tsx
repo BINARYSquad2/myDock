@@ -107,7 +107,13 @@ function OptionsModal({
         />
         <View style={styles.modalCard}>
           <Text style={styles.modalTitle}>{title}</Text>
-          <ScrollView keyboardShouldPersistTaps="handled">
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            scrollEnabled={false}
+            bounces={false}
+            overScrollMode="never"
+            showsVerticalScrollIndicator={false}
+          >
             {options.map((option) => (
               <Pressable
                 accessibilityRole="button"
@@ -311,6 +317,10 @@ export default function PatientRegistrationPage({
         contentContainerStyle={styles.content}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
+        scrollEnabled={false}
+        bounces={false}
+        overScrollMode="never"
+        showsVerticalScrollIndicator={false}
       >
         <Pressable
           accessibilityRole="button"

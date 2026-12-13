@@ -32,7 +32,13 @@ export default function VisitsPage({ onBookAppointment }: VisitsPageProps) {
   const past = visits.filter((visit) => visit.status !== 'upcoming');
 
   return (
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      contentContainerStyle={styles.content}
+      scrollEnabled={false}
+      bounces={false}
+      overScrollMode="never"
+      showsVerticalScrollIndicator={false}
+    >
       <Text style={styles.title}>Мои записи</Text>
       <Text style={styles.subtitle}>Управляйте визитами и переносите приемы</Text>
 

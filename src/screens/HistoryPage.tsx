@@ -12,7 +12,13 @@ export default function HistoryPage() {
   ];
 
   return (
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      contentContainerStyle={styles.content}
+      scrollEnabled={false}
+      bounces={false}
+      overScrollMode="never"
+      showsVerticalScrollIndicator={false}
+    >
       <Text style={styles.title}>Медицинская история</Text>
       <Text style={styles.subtitle}>Документы и результаты в одном месте</Text>
 
