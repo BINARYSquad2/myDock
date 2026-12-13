@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-const expoPreviewURL = "exp://u.expo.dev/6d6f1c95-5eff-499a-9c2f-c8fc264ee77d/group/0a1e3b20-725b-4d33-aadb-6b77a76822c0"
+const expoPreviewURL = "exp://u.expo.dev/6d6f1c95-5eff-499a-9c2f-c8fc264ee77d/group/d7f7d201-81c4-46ae-8ace-4154d682b8b8"
 
 var publicHost = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*\.up\.railway\.app$`)
 var appointmentPath = regexp.MustCompile(`^/appointments/[1-9][0-9]*$`)

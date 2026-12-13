@@ -4,7 +4,7 @@
 
 ## Публикация для Expo Go
 
-Для жюри используется [группа EAS Update SDK 58](https://expo.dev/accounts/tamik006/projects/myDock/updates/0a1e3b20-725b-4d33-aadb-6b77a76822c0). Кнопка на Railway и QR-код в README открывают эту группу. Для данных приложение обращается к `https://mydock-production.up.railway.app/mydock-api`. В контейнере на Railway также остаются файлы для локальной диагностики.
+Для жюри используется [группа EAS Update SDK 58](https://expo.dev/accounts/tamik006/projects/myDock/updates/d7f7d201-81c4-46ae-8ace-4154d682b8b8). Кнопка на Railway и QR-код в README открывают эту группу. Для данных приложение обращается к `https://mydock-production.up.railway.app/mydock-api`. В контейнере на Railway также остаются файлы для локальной диагностики.
 
 Пуш в GitHub обновляет Railway, но не меняет мобильные пакеты на Expo. После изменений клиентского кода опубликуйте новую группу для обеих платформ в проекте @tamik006/myDock с политикой sdkVersion и прямым адресом API. Обновите expoPreviewURL в backend/hosting.go и docs/mydock-qr.png по [инструкции Expo](https://docs.expo.dev/more/qr-codes/). Не передавайте секреты сервера в Expo.
 
